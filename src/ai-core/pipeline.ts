@@ -123,3 +123,41 @@ export async function generateStoryBlueprint(provider: ChatProvider, brief: Book
     continuityConstraints: stringArray(base.continuityConstraints),
   };
 }
+
+import { countWords } from "./types";
+
+/** Draft one chapter at a time and keep it separate from the approved manuscript. */
+export async function generateChapterDraft(
+  provider: ChatProvider,
+  brief: BookBrief,
+  blueprint: StoryBlueprint,
+  chapterNumber: number,
+  previousChapterEnd = "",
+): Promise<{ title: string; body: string; wordCount: number; targetWords: number; meetsTarget: boolean }> {
+  const chapter = blueprint.chapters.find((item) => item.number === chapterNumber);
+  if (!chapter) throw new Error("That chapter is not present in the saved story blueprint.");
+  const targetWords = brief.wordsPerChapter ?? 2000;
+  const instructions = `Write Chapter ${chapter.number} of the novel "${brief.title}". Target approximately ${targetWords} words. Use ${brief.pointOfView ?? "the established point of view"} and the requested ${brief.tone ?? "consistent"} tone. Do not summarize or outline: write immersive, polished chapter prose with dialogue, scene movement, emotional development, and a compelling ending beat. Follow the chapter plan and established canon. Do not invent contradictions.\nCHAPTER PLAN:\n${JSON.stringify(chapter)}\nBOOK BRIEF:\n${JSON.stringify(brief)}\nSTORY CANON:\n${JSON.stringify({ characters: blueprint.characters, continuityConstraints: blueprint.continuityConstraints, centralConflict: blueprint.centralConflict })}\nPREVIOUS CHAPTER END (continuity reference):\n${previousChapterEnd.slice(-1800)}`;
+  const first = await provider.chat([
+    { role: "system", content: "You are a professional novelist drafting publication-quality fiction. Write prose only. Do not include analysis, word counts, or a chapter outline." },
+    { role: "user", content: instructions },
+  ], { maxTokens: Math.min(3000, Math.max(900, Math.round(targetWords * 1.35))), temperature: 0.78 });
+  let body = first.text.trim();
+  for (let pass = 0; pass < 2 && countWords(body) < targetWords * 0.82; pass++) {
+    const continuation = await provider.chat([
+      { role: "system", content: "Continue the existing novel chapter seamlessly. Write prose only. Do not repeat prior paragraphs or add an explanation." },
+      { role: "user", content: `Continue this chapter toward a total length of about ${targetWords} words. Continue from the exact ending below.\nCHAPTER PLAN: ${JSON.stringify(chapter)}\nLAST SECTION:\n${body.slice(-2600)}` },
+    ], { maxTokens: 1100, temperature: 0.78 });
+    const extra = continuation.text.trim();
+    if (!extra) break;
+    body = body + "\n\n" + extra;
+  }
+  if (!body) throw new Error("The model returned an empty chapter draft.");
+  return {
+    title: chapter.workingTitle,
+    body,
+    wordCount: countWords(body),
+    targetWords,
+    meetsTarget: countWords(body) >= targetWords * 0.9,
+  };
+}
