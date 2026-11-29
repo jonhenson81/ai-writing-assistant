@@ -28,9 +28,9 @@
 ## Remaining engineering work
 
 - Build and device-test the native runtime and GGUF import path on Android and iOS.
-- Add model metadata validation, free-space checks, model deletion/switching, and memory-aware context settings.
-- Add chapter review/edit/approve controls and assemble approved chapter drafts into the manuscript.
-- Improve candidate comparison with word-count and chapter-level diffs, and add restore controls for named versions.
+- Add model metadata beyond the GGUF header, free-space checks, and memory-aware context settings. Model replacement now validates a temporary copy before replacing the existing file.
+- Add per-chapter editing, regeneration controls, richer continuity review, and chapter-level comparison. Draft approval and manuscript assembly are implemented.
+- Improve candidate comparison with word-count and chapter-level diffs. Pending candidates, explicit approve/reject, named snapshots, and restore controls are implemented.
 - Add robust backup/export/import and database migration tests.
 - Add automated TypeScript and pipeline tests, then produce signed distribution builds.
 
