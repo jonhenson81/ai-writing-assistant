@@ -138,6 +138,16 @@ export async function generateStoryBlueprint(provider: ChatProvider, brief: Book
     { role: "user", content: `Create the high-level story blueprint for this book. Return exactly one JSON object with keys: logline, readerPromise, themes (string array), settingRules (string array), characters (array of objects with name, role, goal, conflict, arc), centralConflict, plotArcs (array of objects with name, setup, payoff), continuityConstraints (string array). Make a coherent, commercially readable plan. Preserve the author's premise and constraints.\nBOOK BRIEF:\n${JSON.stringify(compactBrief(brief))}` },
   ], { maxTokens: 1800, temperature: 0.55 });
   const base = parseObject(core.text);
+  const corePlan = {
+    logline: typeof base.logline === "string" ? base.logline.slice(0, 500) : "",
+    readerPromise: typeof base.readerPromise === "string" ? base.readerPromise.slice(0, 500) : "",
+    themes: stringArray(base.themes).slice(0, 12),
+    settingRules: stringArray(base.settingRules).slice(0, 12),
+    characters: Array.isArray(base.characters) ? base.characters.slice(0, 16) : [],
+    centralConflict: typeof base.centralConflict === "string" ? base.centralConflict.slice(0, 600) : "",
+    plotArcs: Array.isArray(base.plotArcs) ? base.plotArcs.slice(0, 8) : [],
+    continuityConstraints: stringArray(base.continuityConstraints).slice(0, 16),
+  };
   const count = Math.max(1, Math.min(500, Math.trunc(brief.chapterCount || 1)));
   const chapters: BlueprintChapter[] = [];
   for (let first = 1; first <= count; first += 8) {
@@ -145,7 +155,7 @@ export async function generateStoryBlueprint(provider: ChatProvider, brief: Book
     const batch = await provider.chat([
       { role: "system", content: "You are a professional story architect. Return valid JSON only. Never write full chapter prose." },
       { role: "user", content: `Using this book brief and high-level story plan, outline chapters ${first} through ${last}. Return exactly a JSON object with a chapters array. Each chapter must have number, workingTitle, purpose, beats (3-5 concise strings), povCharacter (string), continuityNotes (string array). Ensure cause-and-effect progression, escalating stakes, character development, and no contradictions.\nBRIEF:\n${JSON.stringify(compactBrief(brief))}\nSTORY PLAN:\n${JSON.stringify(base)}\nPREVIOUS OUTLINE CHAPTERS (avoid repeating beats; build on consequences):\n${JSON.stringify(chapters.map(({number,workingTitle,purpose,beats})=>({number,workingTitle,purpose,beats}))) }` },
-    ], { maxTokens: 2200, temperature: 0.55 });
+    ], { maxTokens: 1800, temperature: 0.55 });
     const parsed = parseObject(batch.text);
     if (!Array.isArray(parsed.chapters)) throw new Error(`The model did not return a chapter outline for chapters ${first}-${last}. No partial blueprint was saved.`);
     for (const item of parsed.chapters) {
