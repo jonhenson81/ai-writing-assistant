@@ -109,7 +109,7 @@ function Studio(){
   const next=[current,assembled].filter(Boolean).join("\n\n");
   await db.runAsync("UPDATE books SET manuscript=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",next,active.id);
   await db.runAsync("UPDATE chapter_drafts SET status='approved' WHERE book_id=?",active.id);
-  setDraft(next);setActive({...active,manuscript:next});await refresh();
+  setDraft(next);setActive({...active,manuscript:next});setVersions(await db.getAllAsync<{id:number;label:string;created_at:string;content:string}>("SELECT id,label,created_at,content FROM manuscript_versions WHERE book_id=? ORDER BY id DESC LIMIT 20",active.id));await refresh();
   Alert.alert("Chapter drafts approved","The current chapter drafts have been assembled into the manuscript. Previous manuscript content was preserved and versioned.");
  }
  async function proposeWholeBookRevision(){
@@ -140,7 +140,7 @@ function Studio(){
   await db.runAsync("INSERT INTO manuscript_versions(book_id,label,content) VALUES(?,?,?)",active.id,"Approved whole-book revision",candidate.content);
   await db.runAsync("UPDATE books SET manuscript=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",candidate.content,active.id);
   await db.runAsync("UPDATE revision_candidates SET status='approved',reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'",candidate.id);
-  setDraft(candidate.content);setActive({...active,manuscript:candidate.content});setCandidate(null);await refresh();
+  setDraft(candidate.content);setActive({...active,manuscript:candidate.content});setCandidate(null);setVersions(await db.getAllAsync<{id:number;label:string;created_at:string;content:string}>("SELECT id,label,created_at,content FROM manuscript_versions WHERE book_id=? ORDER BY id DESC LIMIT 20",active.id));await refresh();
   Alert.alert("Revision approved","The new version is now the book's manuscript. The previous version remains in version history.");
  }
  async function rejectRevision(){if(!candidate)return;await db.runAsync("UPDATE revision_candidates SET status='rejected',reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'",candidate.id);setCandidate(null);Alert.alert("Candidate rejected","Your original manuscript and chapter drafts remain unchanged.");}
