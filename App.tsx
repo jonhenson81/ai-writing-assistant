@@ -129,7 +129,7 @@ function Studio(){
  }
  async function approveChapterDrafts(){
   if(!active||!chapterDrafts.length)return Alert.alert("No chapter drafts","Generate at least one chapter before approving drafts.");
-  const current=active.manuscript.trim();
+  const current=draft.trim();
   const chunks=current.split(/(?=^Chapter\s+\d+\b)/gim).filter(part=>part.trim());
   const chapterMap=new Map<number,string>();let preface="";
   for(const chunk of chunks){const match=chunk.match(/^Chapter\s+(\d+)(?:\s*[:—-]\s*[^\n]*)?/i);if(match)chapterMap.set(Number(match[1]),chunk.trim());else preface=(preface+"\n\n"+chunk.trim()).trim();}
@@ -154,8 +154,8 @@ function Studio(){
    const brief=row?JSON.parse(row.brief_json):{title:active.title,genre:active.genre,premise:manuscriptText.slice(0,3000)};
    const saved=await db.getAllAsync<{chapter_number:number;title:string;body:string}>("SELECT d.chapter_number,d.title,d.body FROM chapter_drafts d WHERE d.book_id=? AND d.version=(SELECT MAX(v.version) FROM chapter_drafts v WHERE v.book_id=d.book_id AND v.chapter_number=d.chapter_number) ORDER BY d.chapter_number",active.id);
    let sections:{chapter_number:number;title:string;body:string}[];
-   if(active.manuscript.trim()){
-    const chunks=active.manuscript.split(/(?=^Chapter\s+\d+\b)/gim).filter(part=>part.trim());
+   if(manuscriptText){
+    const chunks=manuscriptText.split(/(?=^Chapter\s+\d+\b)/gim).filter(part=>part.trim());
     sections=chunks.map((body,index)=>{const match=body.match(/^Chapter\s+(\d+)(?:\s*[:—-]\s*(.*))?/i);const number=Number(match?.[1]??index+1);return {chapter_number:number,title:match?.[2]?.trim()||("Chapter "+number),body:match?body.slice(match[0].length).trim():body.trim()};});
    }else sections=saved;
    const baseContent=manuscriptText||sections.map(section=>"Chapter "+section.chapter_number+": "+section.title+"\n\n"+section.body).join("\n\n");
