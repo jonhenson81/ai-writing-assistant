@@ -35,6 +35,8 @@ jobs:
         run: npm install
       - name: Align Expo native package versions
         run: npx expo install --fix
+      - name: Validate Expo project configuration
+        run: npx expo-doctor
       - name: TypeScript check
         run: npx tsc --noEmit
       - name: Generate Android project
