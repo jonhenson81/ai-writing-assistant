@@ -252,6 +252,7 @@ function Studio(){
    if(String.fromCharCode(...magic)!=="GGUF")throw new Error("The selected file does not have a valid GGUF header.");
    await temporary.move(destination);
    const previousUri=model?.uri;
+   await localModel.unload();
    await db.runAsync("INSERT OR REPLACE INTO local_models(id,name,uri,size_bytes) VALUES(1,?,?,?)",asset.name,destination.uri,asset.size);
    committed=true;
    setModel({name:asset.name,uri:destination.uri,size_bytes:asset.size});
