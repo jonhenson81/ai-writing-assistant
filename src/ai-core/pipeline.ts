@@ -71,13 +71,65 @@ function stringArray(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
 }
 
+function compactBrief(brief: BookBrief) {
+  return {
+    ...brief,
+    premise: brief.premise.slice(0, 5000),
+    tone: brief.tone?.slice(0, 500),
+    setting: brief.setting?.slice(0, 1400),
+    themes: brief.themes?.slice(0, 16),
+    cast: brief.cast?.slice(0, 24).map((person) => ({ ...person, description: person.description?.slice(0, 500) })),
+    endingPreference: brief.endingPreference?.slice(0, 800),
+    contentBoundaries: brief.contentBoundaries?.slice(0, 24),
+  };
+}
+
+function compactCanon(blueprint: StoryBlueprint | null) {
+  if (!blueprint) return {};
+  return {
+    logline: blueprint.logline,
+    themes: blueprint.themes.slice(0, 16),
+    characters: blueprint.characters.slice(0, 24),
+    centralConflict: blueprint.centralConflict,
+    plotArcs: blueprint.plotArcs.slice(0, 12),
+    continuityConstraints: blueprint.continuityConstraints.slice(0, 30),
+  };
+}
+
+function splitTextIntoChunks(text: string, maxWords = 650): string[] {
+  const paragraphs = text.split(/\n\s*\n/u).map((part) => part.trim()).filter(Boolean);
+  const chunks: string[] = [];
+  let current: string[] = [];
+  let currentWords = 0;
+  const flush = () => {
+    if (current.length) chunks.push(current.join("\n\n"));
+    current = [];
+    currentWords = 0;
+  };
+  for (const paragraph of paragraphs) {
+    const words = paragraph.split(/\s+/u);
+    const pieces: string[] = [];
+    for (let offset = 0; offset < words.length; offset += maxWords) {
+      pieces.push(words.slice(offset, offset + maxWords).join(" "));
+    }
+    for (const piece of pieces) {
+      const size = piece.split(/\s+/u).length;
+      if (currentWords && currentWords + size > maxWords) flush();
+      current.push(piece);
+      currentWords += size;
+    }
+  }
+  flush();
+  return chunks;
+}
+
 /** Uses real local inference to build the book plan in small, retryable chapter batches. */
 export async function generateStoryBlueprint(provider: ChatProvider, brief: BookBrief): Promise<StoryBlueprint> {
   const issues = validateBrief(brief);
   if (issues.length) throw new Error(issues.map((issue) => issue.message).join(" "));
   const core = await provider.chat([
     { role: "system", content: "You are a professional developmental editor and story architect. Return valid JSON only. Do not write chapter prose." },
-    { role: "user", content: `Create the high-level story blueprint for this book. Return exactly one JSON object with keys: logline, readerPromise, themes (string array), settingRules (string array), characters (array of objects with name, role, goal, conflict, arc), centralConflict, plotArcs (array of objects with name, setup, payoff), continuityConstraints (string array). Make a coherent, commercially readable plan. Preserve the author's premise and constraints.\nBOOK BRIEF:\n${JSON.stringify(brief)}` },
+    { role: "user", content: `Create the high-level story blueprint for this book. Return exactly one JSON object with keys: logline, readerPromise, themes (string array), settingRules (string array), characters (array of objects with name, role, goal, conflict, arc), centralConflict, plotArcs (array of objects with name, setup, payoff), continuityConstraints (string array). Make a coherent, commercially readable plan. Preserve the author's premise and constraints.\nBOOK BRIEF:\n${JSON.stringify(compactBrief(brief))}` },
   ], { maxTokens: 1800, temperature: 0.55 });
   const base = parseObject(core.text);
   const count = Math.max(1, Math.min(500, Math.trunc(brief.chapterCount || 1)));
@@ -86,7 +138,7 @@ export async function generateStoryBlueprint(provider: ChatProvider, brief: Book
     const last = Math.min(count, first + 7);
     const batch = await provider.chat([
       { role: "system", content: "You are a professional story architect. Return valid JSON only. Never write full chapter prose." },
-      { role: "user", content: `Using this book brief and high-level story plan, outline chapters ${first} through ${last}. Return exactly a JSON object with a chapters array. Each chapter must have number, workingTitle, purpose, beats (3-5 concise strings), povCharacter (string), continuityNotes (string array). Ensure cause-and-effect progression, escalating stakes, character development, and no contradictions.\nBRIEF:\n${JSON.stringify(brief)}\nSTORY PLAN:\n${JSON.stringify(base)}\nPREVIOUS OUTLINE CHAPTERS (avoid repeating beats; build on consequences):\n${JSON.stringify(chapters.map(({number,workingTitle,purpose,beats})=>({number,workingTitle,purpose,beats}))) }` },
+      { role: "user", content: `Using this book brief and high-level story plan, outline chapters ${first} through ${last}. Return exactly a JSON object with a chapters array. Each chapter must have number, workingTitle, purpose, beats (3-5 concise strings), povCharacter (string), continuityNotes (string array). Ensure cause-and-effect progression, escalating stakes, character development, and no contradictions.\nBRIEF:\n${JSON.stringify(compactBrief(brief))}\nSTORY PLAN:\n${JSON.stringify(base)}\nPREVIOUS OUTLINE CHAPTERS (avoid repeating beats; build on consequences):\n${JSON.stringify(chapters.map(({number,workingTitle,purpose,beats})=>({number,workingTitle,purpose,beats}))) }` },
     ], { maxTokens: 2200, temperature: 0.55 });
     const parsed = parseObject(batch.text);
     if (!Array.isArray(parsed.chapters)) throw new Error(`The model did not return a chapter outline for chapters ${first}-${last}. No partial blueprint was saved.`);
@@ -137,7 +189,7 @@ export async function generateChapterDraft(
   const chapter = blueprint.chapters.find((item) => item.number === chapterNumber);
   if (!chapter) throw new Error("That chapter is not present in the saved story blueprint.");
   const targetWords = brief.wordsPerChapter ?? 2000;
-  const instructions = `Write Chapter ${chapter.number} of the novel "${brief.title}". Target approximately ${targetWords} words. Use ${brief.pointOfView ?? "the established point of view"} and the requested ${brief.tone ?? "consistent"} tone. Do not summarize or outline: write immersive, polished chapter prose with dialogue, scene movement, emotional development, and a compelling ending beat. Follow the chapter plan and established canon. Do not invent contradictions.\nCHAPTER PLAN:\n${JSON.stringify(chapter)}\nBOOK BRIEF:\n${JSON.stringify(brief)}\nSTORY CANON:\n${JSON.stringify({ characters: blueprint.characters, continuityConstraints: blueprint.continuityConstraints, centralConflict: blueprint.centralConflict })}\nPREVIOUS CHAPTER END (continuity reference):\n${previousChapterEnd.slice(-1800)}`;
+  const instructions = `Write Chapter ${chapter.number} of the novel "${brief.title}". Target approximately ${targetWords} words. Use ${brief.pointOfView ?? "the established point of view"} and the requested ${brief.tone ?? "consistent"} tone. Do not summarize or outline: write immersive, polished chapter prose with dialogue, scene movement, emotional development, and a compelling ending beat. Follow the chapter plan and established canon. Do not invent contradictions.\nCHAPTER PLAN:\n${JSON.stringify(chapter)}\nBOOK BRIEF:\n${JSON.stringify(compactBrief(brief))}\nSTORY CANON:\n${JSON.stringify({ characters: blueprint.characters, continuityConstraints: blueprint.continuityConstraints, centralConflict: blueprint.centralConflict })}\nPREVIOUS CHAPTER END (continuity reference):\n${previousChapterEnd.slice(-1800)}`;
   const first = await provider.chat([
     { role: "system", content: "You are a professional novelist drafting publication-quality fiction. Write prose only. Do not include analysis, word counts, or a chapter outline." },
     { role: "user", content: instructions },
@@ -175,15 +227,31 @@ export async function reviseBookSections(
   if (!direction.trim()) throw new Error("Describe the direction for the revision.");
   if (!sections.length) throw new Error("There is no manuscript content to revise.");
   const revised: string[] = [];
+  const briefContext = JSON.stringify(compactBrief(brief));
+  const canonContext = JSON.stringify(compactCanon(blueprint));
   for (const section of sections) {
     if (!section.body.trim()) continue;
-    const result = await provider.chat([
-      { role: "system", content: "You are a meticulous developmental editor and novelist. Rewrite the supplied chapter to fulfill the writer's revision direction. Preserve the chapter's core events and established canon unless the writer explicitly asks to change them. Write polished chapter prose only." },
-      { role: "user", content: `Apply this revision direction across the book: ${direction}\n\nRevise chapter ${section.number}: ${section.title}. Maintain continuity with the book brief and story canon. Keep approximately the same chapter length unless the requested changes require otherwise. Do not summarize. Return only the complete revised chapter.\nBOOK BRIEF:\n${JSON.stringify(brief)}\nSTORY CANON:\n${JSON.stringify(blueprint ? { characters: blueprint.characters, continuityConstraints: blueprint.continuityConstraints, plotArcs: blueprint.plotArcs } : {})}\nCURRENT CHAPTER:\n${section.body}` },
-    ], { maxTokens: 3000, temperature: 0.68 });
-    const body = result.text.trim();
-    if (!body) throw new Error(`The model returned an empty revision for chapter ${section.number}. No candidate was saved.`);
-    revised.push(`Chapter ${section.number}: ${section.title}\n\n${body}`);
+    const chunks = splitTextIntoChunks(section.body, 600);
+    const revisedChunks: string[] = [];
+    for (let index = 0; index < chunks.length; index++) {
+      const source = chunks[index];
+      const previous = revisedChunks[revisedChunks.length - 1] ?? "";
+      const result = await provider.chat([
+        { role: "system", content: "You are a meticulous developmental editor and novelist. Rewrite only the supplied chapter passage to fulfill the writer's revision direction. Preserve established canon, POV, tense, scene order, and approximate passage length. Write polished prose only; do not add headings or commentary." },
+        { role: "user", content: `Apply this book-wide revision direction: ${direction}
+Chapter ${section.number}: ${section.title}
+Passage ${index + 1} of ${chunks.length}. Keep this passage close to its current length (about ${countWords(source)} words). Do not summarize, skip events, or repeat the previous passage. Continue smoothly from the revised passage ending when one is supplied.
+BOOK BRIEF: ${briefContext}
+STORY CANON: ${canonContext}
+PREVIOUS REVISED PASSAGE ENDING (continuity only): ${previous.slice(-900)}
+CURRENT PASSAGE TO REWRITE:
+${source}` },
+      ], { maxTokens: 1500, temperature: 0.66 });
+      const body = result.text.trim();
+      if (!body) throw new Error(`The model returned an empty revision for chapter ${section.number}, passage ${index + 1}. No candidate was saved.`);
+      revisedChunks.push(body);
+    }
+    revised.push(`Chapter ${section.number}: ${section.title}\n\n${revisedChunks.join("\n\n")}`);
   }
   if (!revised.length) throw new Error("No chapter content was available to revise.");
   return revised.join("\n\n");
