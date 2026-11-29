@@ -137,7 +137,7 @@ function Studio(){
   if(!chapterMap.size)return Alert.alert("No chapter drafts","Generate at least one chapter before approving drafts.");
   const next=[preface,...[...chapterMap.entries()].sort((a,b)=>a[0]-b[0]).map(([,body])=>body)].filter(Boolean).join("\n\n");
   if(next===current)return Alert.alert("Already up to date","The latest chapter drafts already match the manuscript.");
-  if(current)await db.runAsync("INSERT INTO manuscript_versions(book_id,label,content) VALUES(?,?,?)",active.id,"Before approving chapter updates",active.manuscript);
+  if(current)await db.runAsync("INSERT INTO manuscript_versions(book_id,label,content) VALUES(?,?,?)",active.id,"Before approving chapter updates",current);
   await db.runAsync("UPDATE books SET manuscript=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",next,active.id);
   await db.runAsync("UPDATE chapter_drafts SET status='approved' WHERE book_id=?",active.id);
   setDraft(next);setActive({...active,manuscript:next});setVersions(await db.getAllAsync<{id:number;label:string;created_at:string;content:string}>("SELECT id,label,created_at,content FROM manuscript_versions WHERE book_id=? ORDER BY id DESC LIMIT 20",active.id));await refresh();
@@ -150,14 +150,15 @@ function Studio(){
   if(generating)return;setGenerating(true);
   try{
    const row=await db.getFirstAsync<{brief_json:string}>("SELECT brief_json FROM book_briefs WHERE book_id=?",active.id);
-   const brief=row?JSON.parse(row.brief_json):{title:active.title,genre:active.genre,premise:active.manuscript.slice(0,3000)};
+   const manuscriptText=draft.trim();
+   const brief=row?JSON.parse(row.brief_json):{title:active.title,genre:active.genre,premise:manuscriptText.slice(0,3000)};
    const saved=await db.getAllAsync<{chapter_number:number;title:string;body:string}>("SELECT d.chapter_number,d.title,d.body FROM chapter_drafts d WHERE d.book_id=? AND d.version=(SELECT MAX(v.version) FROM chapter_drafts v WHERE v.book_id=d.book_id AND v.chapter_number=d.chapter_number) ORDER BY d.chapter_number",active.id);
    let sections:{chapter_number:number;title:string;body:string}[];
    if(active.manuscript.trim()){
     const chunks=active.manuscript.split(/(?=^Chapter\s+\d+\b)/gim).filter(part=>part.trim());
     sections=chunks.map((body,index)=>{const match=body.match(/^Chapter\s+(\d+)(?:\s*[:—-]\s*(.*))?/i);const number=Number(match?.[1]??index+1);return {chapter_number:number,title:match?.[2]?.trim()||("Chapter "+number),body:match?body.slice(match[0].length).trim():body.trim()};});
    }else sections=saved;
-   const baseContent=active.manuscript.trim()||sections.map(section=>"Chapter "+section.chapter_number+": "+section.title+"\n\n"+section.body).join("\n\n");
+   const baseContent=manuscriptText||sections.map(section=>"Chapter "+section.chapter_number+": "+section.title+"\n\n"+section.body).join("\n\n");
    if(!baseContent.trim())throw new Error("Draft at least one chapter or add manuscript text before requesting a whole-book revision.");
    await localModel.load({modelUri:model.uri,contextSize:4096,gpuLayers:0});
    const revised=await reviseBookSections(localModel,brief,blueprint,sections.map(section=>({number:section.chapter_number,title:section.title,body:section.body})),revisionRequest.trim());
