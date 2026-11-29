@@ -1,4 +1,4 @@
-import { BookBrief, StoryBlueprint, validateBrief, createEmptyBlueprint, buildGenerationInput } from "./types";
+import { BookBrief, BlueprintChapter, StoryBlueprint, validateBrief, createEmptyBlueprint, buildGenerationInput } from "./types";
 
 /** Prepare a reviewable outline scaffold. This is intentionally not presented as AI-generated prose. */
 export function prepareBlueprint(brief: BookBrief): { blueprint?: StoryBlueprint; issues: ReturnType<typeof validateBrief> } {
@@ -53,7 +53,6 @@ export function createRevisionCandidate(input: {
   };
 }
 
-import type { BookBrief } from "./types";
 
 type ChatProvider = {
   chat: (messages: Array<{ role: "system" | "user" | "assistant"; content: string }>, options?: { maxTokens?: number; temperature?: number }) => Promise<{ text: string }>;
