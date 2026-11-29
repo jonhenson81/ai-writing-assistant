@@ -86,7 +86,7 @@ export async function generateStoryBlueprint(provider: ChatProvider, brief: Book
     const last = Math.min(count, first + 7);
     const batch = await provider.chat([
       { role: "system", content: "You are a professional story architect. Return valid JSON only. Never write full chapter prose." },
-      { role: "user", content: `Using this book brief and high-level story plan, outline chapters ${first} through ${last}. Return exactly a JSON object with a chapters array. Each chapter must have number, workingTitle, purpose, beats (3-5 concise strings), povCharacter (string), continuityNotes (string array). Ensure cause-and-effect progression, escalating stakes, character development, and no contradictions.\nBRIEF:\n${JSON.stringify(brief)}\nSTORY PLAN:\n${JSON.stringify(base)}` },
+      { role: "user", content: `Using this book brief and high-level story plan, outline chapters ${first} through ${last}. Return exactly a JSON object with a chapters array. Each chapter must have number, workingTitle, purpose, beats (3-5 concise strings), povCharacter (string), continuityNotes (string array). Ensure cause-and-effect progression, escalating stakes, character development, and no contradictions.\nBRIEF:\n${JSON.stringify(brief)}\nSTORY PLAN:\n${JSON.stringify(base)}\nPREVIOUS OUTLINE CHAPTERS (avoid repeating beats; build on consequences):\n${JSON.stringify(chapters.map(({number,workingTitle,purpose,beats})=>({number,workingTitle,purpose,beats}))) }` },
     ], { maxTokens: 2200, temperature: 0.55 });
     const parsed = parseObject(batch.text);
     if (!Array.isArray(parsed.chapters)) throw new Error(`The model did not return a chapter outline for chapters ${first}-${last}. No partial blueprint was saved.`);
