@@ -123,10 +123,10 @@ function Studio(){
    const saved=await db.getAllAsync<{chapter_number:number;title:string;body:string}>("SELECT d.chapter_number,d.title,d.body FROM chapter_drafts d WHERE d.book_id=? AND d.version=(SELECT MAX(v.version) FROM chapter_drafts v WHERE v.book_id=d.book_id AND v.chapter_number=d.chapter_number) ORDER BY d.chapter_number",active.id);
    let sections:{chapter_number:number;title:string;body:string}[];
    if(active.manuscript.trim()){
-    const chunks=active.manuscript.split(/(?=^Chapter\\s+\\d+\\b)/gim).filter(part=>part.trim());
-    sections=chunks.map((body,index)=>{const match=body.match(/^Chapter\\s+(\\d+)(?:\\s*[:—-]\\s*(.*))?/i);const number=Number(match?.[1]??index+1);return {chapter_number:number,title:match?.[2]?.trim()||("Chapter "+number),body:match?body.slice(match[0].length).trim():body.trim()};});
+    const chunks=active.manuscript.split(/(?=^Chapter\s+\d+\b)/gim).filter(part=>part.trim());
+    sections=chunks.map((body,index)=>{const match=body.match(/^Chapter\s+(\d+)(?:\s*[:—-]\s*(.*))?/i);const number=Number(match?.[1]??index+1);return {chapter_number:number,title:match?.[2]?.trim()||("Chapter "+number),body:match?body.slice(match[0].length).trim():body.trim()};});
    }else sections=saved;
-   const baseContent=active.manuscript.trim()||sections.map(section=>"Chapter "+section.chapter_number+": "+section.title+"\\n\\n"+section.body).join("\\n\\n");
+   const baseContent=active.manuscript.trim()||sections.map(section=>"Chapter "+section.chapter_number+": "+section.title+"\n\n"+section.body).join("\n\n");
    if(!baseContent.trim())throw new Error("Draft at least one chapter or add manuscript text before requesting a whole-book revision.");
    await localModel.load({modelUri:model.uri,contextSize:4096,gpuLayers:0});
    const revised=await reviseBookSections(localModel,brief,blueprint,sections.map(section=>({number:section.chapter_number,title:section.title,body:section.body})),revisionRequest.trim());
