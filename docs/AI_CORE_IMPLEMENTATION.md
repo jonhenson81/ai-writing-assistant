@@ -5,7 +5,7 @@
 - `llama.rn` provides the native llama.cpp bridge for local GGUF inference on Android and iOS.
 - The project uses React Native's New Architecture, as required by current llama.rn releases.
 - The native bridge is pinned to `llama.rn` `0.13.0-rc.12`, a release-candidate build. Treat the integration as experimental until native builds and real-device tests pass on Android and iOS.
-- A single `LocalModelSession` retains the native context between requests, avoiding model reloads for every turn.
+- A single `LocalModelSession` retains the native context between requests, avoiding model reloads for every turn. GPU layer offload is optional; if native GPU initialization fails, the runtime retries in CPU mode.
 - The writer imports a GGUF file through the platform document picker. Twizted Studio copies it into app-private document storage and records its local URI and size in SQLite.
 - AI Core chat sends the current book brief, saved Story Bible character canon, story blueprint, a bounded manuscript excerpt, and recent book-scoped messages to the local model. Tokens stream into the conversation. No remote inference endpoint is configured.
 
@@ -30,7 +30,7 @@
 ## Remaining engineering work
 
 - Build and device-test the native runtime and GGUF import path on Android and iOS.
-- Add model metadata beyond the GGUF header, free-space checks, and memory-aware context settings. Model imports use a unique temporary destination and validate the GGUF header before updating the active model record; the previous model is retained if import or database update fails.
+- Add model metadata beyond the GGUF header and memory-aware context settings. Imports now check available storage, use a unique temporary destination, and validate the GGUF header before updating the active model record; the previous model is retained if import or database update fails.
 - Add per-chapter editing, regeneration controls, richer continuity review, and chapter-level comparison. Draft approval and manuscript assembly are implemented.
 - Improve candidate comparison with word-count and chapter-level diffs. Pending candidates, explicit approve/reject, named snapshots, and restore controls are implemented.
 - Markdown manuscript import/export is implemented through the device share sheet; full-project backup/restore and database migration tests remain.
