@@ -5,7 +5,7 @@ import type {SQLiteDatabase} from "expo-sqlite";
 import * as DocumentPicker from "expo-document-picker";
 import {Directory,File,FileMode,Paths} from "expo-file-system";
 import {LocalModelSession} from "./src/ai-core/local-model";
-import {generateStoryBlueprint,generateChapterDraft,reviseBookSections} from "./src/ai-core/pipeline";
+import {generateStoryBlueprint,generateChapterDraft,reviseBookSections,compareText} from "./src/ai-core/pipeline";
 import type {StoryBlueprint} from "./src/ai-core/types";
 type Book={id:number;title:string;genre:string;manuscript:string};
 type Character={id:number;book_id:number;name:string;role:string};
@@ -132,11 +132,13 @@ function Studio(){
    if(!baseContent.trim())throw new Error("Draft at least one chapter or add manuscript text before requesting a whole-book revision.");
    await localModel.load({modelUri:model.uri,contextSize:4096,gpuLayers:0});
    const revised=await reviseBookSections(localModel,brief,blueprint,sections.map(section=>({number:section.chapter_number,title:section.title,body:section.body})),revisionRequest.trim());
+   const comparison=compareText(baseContent,revised);
    const snapshot=await db.runAsync("INSERT INTO manuscript_versions(book_id,label,content) VALUES(?,?,?)",active.id,"Before proposed revision",baseContent);
    await db.runAsync("UPDATE revision_candidates SET status='superseded',reviewed_at=CURRENT_TIMESTAMP WHERE book_id=? AND status='pending'",active.id);
-   const summary="Proposed whole-book revision across "+sections.length+" section(s). Direction: "+revisionRequest.trim();
+   const delta=comparison.wordDelta>0?"+"+comparison.wordDelta.toLocaleString():comparison.wordDelta.toLocaleString();
+   const summary="Proposed revision · "+sections.length+" section(s) · "+comparison.beforeWords.toLocaleString()+" → "+comparison.afterWords.toLocaleString()+" words ("+delta+"). Direction: "+revisionRequest.trim();
    const inserted=await db.runAsync("INSERT INTO revision_candidates(book_id,label,scope,request,base_version_id,candidate_content,change_summary,status) VALUES(?,?,?,?,?,?,?,?)",active.id,"Whole-book revision","whole_book",revisionRequest.trim(),Number(snapshot.lastInsertRowId),revised,summary,"pending");
-   setCandidate({id:Number(inserted.lastInsertRowId),content:revised,summary});setCandidateExpanded(false);
+   setCandidate({id:Number(inserted.lastInsertRowId),content:revised,summary});setCandidateExpanded(false);setVersions(await db.getAllAsync<{id:number;label:string;created_at:string;content:string}>("SELECT id,label,created_at,content FROM manuscript_versions WHERE book_id=? ORDER BY id DESC LIMIT 20",active.id));
    Alert.alert("Revision candidate ready","A separate candidate has been saved. Your current manuscript and chapter drafts are unchanged until you explicitly approve it.");
   }catch(error){Alert.alert("Revision could not be prepared",error instanceof Error?error.message:"The local model could not complete the requested revision.");}
   finally{setGenerating(false);}
