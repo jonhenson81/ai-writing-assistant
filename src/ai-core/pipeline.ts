@@ -1,4 +1,5 @@
-import { BookBrief, BlueprintChapter, StoryBlueprint, validateBrief, createEmptyBlueprint, buildGenerationInput } from "./types";
+import { validateBrief, createEmptyBlueprint, buildGenerationInput, countWords } from "./types";
+import type { BookBrief, BlueprintChapter, StoryBlueprint } from "./types";
 
 /** Prepare a reviewable outline scaffold. This is intentionally not presented as AI-generated prose. */
 export function prepareBlueprint(brief: BookBrief): { blueprint?: StoryBlueprint; issues: ReturnType<typeof validateBrief> } {
@@ -124,7 +125,6 @@ export async function generateStoryBlueprint(provider: ChatProvider, brief: Book
   };
 }
 
-import { countWords } from "./types";
 
 /** Draft one chapter at a time and keep it separate from the approved manuscript. */
 export async function generateChapterDraft(
