@@ -74,25 +74,31 @@ function stringArray(value: unknown): string[] {
 function compactBrief(brief: BookBrief) {
   return {
     ...brief,
-    premise: brief.premise.slice(0, 5000),
-    tone: brief.tone?.slice(0, 500),
-    setting: brief.setting?.slice(0, 1400),
-    themes: brief.themes?.slice(0, 16),
-    cast: brief.cast?.slice(0, 24).map((person) => ({ ...person, description: person.description?.slice(0, 500) })),
-    endingPreference: brief.endingPreference?.slice(0, 800),
-    contentBoundaries: brief.contentBoundaries?.slice(0, 24),
+    premise: brief.premise.slice(0, 3200),
+    tone: brief.tone?.slice(0, 300),
+    setting: brief.setting?.slice(0, 900),
+    themes: brief.themes?.slice(0, 12),
+    cast: brief.cast?.slice(0, 12).map((person) => ({ name: person.name, role: person.role?.slice(0, 120), description: person.description?.slice(0, 200) })),
+    endingPreference: brief.endingPreference?.slice(0, 500),
+    contentBoundaries: brief.contentBoundaries?.slice(0, 12).map((item) => item.slice(0, 180)),
   };
 }
 
 function compactCanon(blueprint: StoryBlueprint | null) {
   if (!blueprint) return {};
   return {
-    logline: blueprint.logline,
-    themes: blueprint.themes.slice(0, 16),
-    characters: blueprint.characters.slice(0, 24),
-    centralConflict: blueprint.centralConflict,
-    plotArcs: blueprint.plotArcs.slice(0, 12),
-    continuityConstraints: blueprint.continuityConstraints.slice(0, 30),
+    logline: blueprint.logline.slice(0, 500),
+    themes: blueprint.themes.slice(0, 12),
+    characters: blueprint.characters.slice(0, 8).map((person) => ({
+      name: person.name,
+      role: person.role.slice(0, 120),
+      goal: person.goal.slice(0, 180),
+      conflict: person.conflict.slice(0, 180),
+      arc: person.arc.slice(0, 180),
+    })),
+    centralConflict: blueprint.centralConflict.slice(0, 500),
+    plotArcs: blueprint.plotArcs.slice(0, 6).map((arc) => ({ name: arc.name.slice(0, 100), setup: arc.setup.slice(0, 180), payoff: arc.payoff.slice(0, 180) })),
+    continuityConstraints: blueprint.continuityConstraints.slice(0, 12).map((item) => item.slice(0, 180)),
   };
 }
 
