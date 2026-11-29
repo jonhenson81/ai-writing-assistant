@@ -13,7 +13,7 @@
 
 1. Save an AI-assisted book brief locally.
 2. Generate a structured story blueprint with a high-level plan and chapter outlines in batches of eight.
-3. Persist the proposed blueprint locally and display the chapter outline for review.
+3. Persist the proposed blueprint locally, display the chapter outline for review, and sync generated character goals, conflicts, and arcs into the book's Story Bible without overwriting non-empty writer-authored fields.
 4. Draft the next missing chapter as a separate chapter draft. The drafting helper uses the book brief, chapter plan, character canon, continuity constraints, and previous chapter ending.
 5. Check the chapter word count against the requested target; continue drafting in bounded continuation passes when the output is short, and clearly flag drafts that still fall below 90% of target.
 6. Keep chapter drafts separate from the approved manuscript. Writers can edit or regenerate individual chapters; each edit/regeneration creates a new chapter version. Approval replaces matching numbered manuscript chapters while preserving pre-existing manual text and a rollback snapshot.
