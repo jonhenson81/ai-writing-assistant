@@ -188,6 +188,7 @@ function Studio(){
  }
  async function importLocalModel(){
   if(modelBusy)return;setModelBusy(true);
+  let temporary:File|null=null,destination:File|null=null,committed=false;
   try{
    const picked=await DocumentPicker.getDocumentAsync({type:"*/*",copyToCacheDirectory:false});
    if(picked.canceled)return;
@@ -196,22 +197,24 @@ function Studio(){
    if(!asset.size||asset.size<1024*1024)return Alert.alert("Model file looks invalid","The selected file is missing a valid size.");
    const folder=new Directory(Paths.document,"models");folder.create({idempotent:true,intermediates:true});
    const safeName=asset.name.replace(/[^a-zA-Z0-9._-]/g,"_");
-   const destination=new File(folder,safeName);
-   const temporary=new File(folder,safeName+"."+Date.now()+".importing");
-   if(temporary.exists)temporary.delete();
+   const uniqueName=Date.now()+"-"+safeName;
+   destination=new File(folder,uniqueName);
+   temporary=new File(folder,uniqueName+".importing");
    await new File(asset.uri).copy(temporary);
    const header=temporary.open(FileMode.ReadOnly);const magic=header.readBytesSync(4);header.close();
-   if(String.fromCharCode(...magic)!=="GGUF"){temporary.delete();throw new Error("The selected file does not have a valid GGUF header.");}
-   await localModel.unload();
-   if(destination.exists)destination.delete();
+   if(String.fromCharCode(...magic)!=="GGUF")throw new Error("The selected file does not have a valid GGUF header.");
    await temporary.move(destination);
    const previousUri=model?.uri;
    await db.runAsync("INSERT OR REPLACE INTO local_models(id,name,uri,size_bytes) VALUES(1,?,?,?)",asset.name,destination.uri,asset.size);
+   committed=true;
    setModel({name:asset.name,uri:destination.uri,size_bytes:asset.size});
-   if(previousUri&&previousUri!==destination.uri)new File(previousUri).delete();
+   if(previousUri&&previousUri!==destination.uri){try{new File(previousUri).delete();}catch{}}
    Alert.alert("Model added","The GGUF model is stored inside Twizted Studio on this device. Load it when you start an AI Core conversation.");
-  }catch(error){Alert.alert("Model import failed",error instanceof Error?error.message:"Could not copy the selected model into app storage.");}
-  finally{setModelBusy(false);}
+  }catch(error){
+   if(temporary?.exists)try{temporary.delete();}catch{}
+   if(!committed&&destination?.exists)try{destination.delete();}catch{}
+   Alert.alert("Model import failed",error instanceof Error?error.message:"Could not copy the selected model into app storage.");
+  }finally{setModelBusy(false);}
  }
  const Action=({children,onPress,disabled=false}:{children:string;onPress:()=>void;disabled?:boolean})=><Pressable disabled={disabled} onPress={onPress} style={[s.action,disabled&&{opacity:.4}]}><Text style={s.actionText}>{children}</Text></Pressable>;
  const Nav=({name,glyph}:{name:string;glyph:string})=><Pressable onPress={()=>setTab(name)} style={s.navItem}><Text style={[s.navGlyph,tab===name&&{color:C.purple}]}>{glyph}</Text><Text style={[s.navLabel,tab===name&&{color:C.purple}]}>{name}</Text></Pressable>;
