@@ -143,11 +143,11 @@ export async function generateChapterDraft(
     { role: "user", content: instructions },
   ], { maxTokens: Math.min(3000, Math.max(900, Math.round(targetWords * 1.35))), temperature: 0.78 });
   let body = first.text.trim();
-  for (let pass = 0; pass < 2 && countWords(body) < targetWords * 0.82; pass++) {
+  for (let pass = 0; pass < 5 && countWords(body) < targetWords * 0.9; pass++) {
     const continuation = await provider.chat([
       { role: "system", content: "Continue the existing novel chapter seamlessly. Write prose only. Do not repeat prior paragraphs or add an explanation." },
-      { role: "user", content: `Continue this chapter toward a total length of about ${targetWords} words. Continue from the exact ending below.\nCHAPTER PLAN: ${JSON.stringify(chapter)}\nLAST SECTION:\n${body.slice(-2600)}` },
-    ], { maxTokens: 1100, temperature: 0.78 });
+      { role: "user", content: `Continue this chapter toward a total length of about ${targetWords} words. Do not repeat or paraphrase existing scenes. Continue from the exact ending, advance the planned events, and keep the same POV and tense. Do not add a chapter heading.\nCHAPTER PLAN: ${JSON.stringify(chapter)}\nOPENING (continuity reference only; do not repeat):\n${body.slice(0,500)}\nCURRENT ENDING:\n${body.slice(-3200)}` },
+    ], { maxTokens: 1200, temperature: 0.78 });
     const extra = continuation.text.trim();
     if (!extra) break;
     body = body + "\n\n" + extra;
