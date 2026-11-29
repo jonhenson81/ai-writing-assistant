@@ -8,14 +8,14 @@ import {LocalModelSession} from "./src/ai-core/local-model";
 import {generateStoryBlueprint,generateChapterDraft,reviseBookSections,compareText} from "./src/ai-core/pipeline";
 import type {StoryBlueprint} from "./src/ai-core/types";
 type Book={id:number;title:string;genre:string;manuscript:string};
-type Character={id:number;book_id:number;name:string;role:string};
+type Character={id:number;book_id:number;name:string;role:string;goal:string;conflict:string;arc:string};
 const C={bg:"#0D0B14",panel:"#171321",line:"#332943",purple:"#A879FF",button:"#7446C8",text:"#F6F1FF",muted:"#A99EB8",green:"#78D6B0"};
 const wc=(v:string)=>v.trim()?v.trim().split(/\s+/).length:0;
 async function migrate(db:SQLiteDatabase){await db.execAsync(`
 PRAGMA journal_mode=WAL;
 CREATE TABLE IF NOT EXISTS books(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT NOT NULL,genre TEXT NOT NULL DEFAULT '',manuscript TEXT NOT NULL DEFAULT '',updated_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS chapters(id INTEGER PRIMARY KEY AUTOINCREMENT,book_id INTEGER NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL DEFAULT '',position INTEGER DEFAULT 0);
-CREATE TABLE IF NOT EXISTS characters(id INTEGER PRIMARY KEY AUTOINCREMENT,book_id INTEGER NOT NULL,name TEXT NOT NULL,role TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS characters(id INTEGER PRIMARY KEY AUTOINCREMENT,book_id INTEGER NOT NULL,name TEXT NOT NULL,role TEXT NOT NULL DEFAULT '',goal TEXT NOT NULL DEFAULT '',conflict TEXT NOT NULL DEFAULT '',arc TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY AUTOINCREMENT,book_id INTEGER,title TEXT NOT NULL,body TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS book_briefs(id INTEGER PRIMARY KEY AUTOINCREMENT,book_id INTEGER NOT NULL UNIQUE,brief_json TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS ai_messages(id INTEGER PRIMARY KEY AUTOINCREMENT,book_id INTEGER,speaker TEXT NOT NULL,content TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
@@ -29,7 +29,13 @@ CREATE INDEX IF NOT EXISTS idx_ai_messages_book ON ai_messages(book_id,id);
 CREATE INDEX IF NOT EXISTS idx_chapter_drafts_book ON chapter_drafts(book_id,chapter_number,version);
 CREATE INDEX IF NOT EXISTS idx_generation_jobs_book ON generation_jobs(book_id,id);
 
-`);}
+`);
+ const columns=await db.getAllAsync<{name:string}>("PRAGMA table_info(characters)");
+ const existing=new Set(columns.map(column=>column.name));
+ if(!existing.has("goal"))await db.execAsync("ALTER TABLE characters ADD COLUMN goal TEXT NOT NULL DEFAULT ''");
+ if(!existing.has("conflict"))await db.execAsync("ALTER TABLE characters ADD COLUMN conflict TEXT NOT NULL DEFAULT ''");
+ if(!existing.has("arc"))await db.execAsync("ALTER TABLE characters ADD COLUMN arc TEXT NOT NULL DEFAULT ''");
+}
 export default function App(){return <SQLiteProvider databaseName="twizted-studio.db" onInit={migrate}><Studio/></SQLiteProvider>;}
 function Studio(){
  const db=useSQLiteContext(),[tab,setTab]=useState("Home"),[books,setBooks]=useState<Book[]>([]),[people,setPeople]=useState<Character[]>([]),[active,setActive]=useState<Book|null>(null),[busy,setBusy]=useState(true);
