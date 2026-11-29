@@ -57,7 +57,8 @@ function Studio(){
    const briefRow=await db.getFirstAsync<{brief_json:string}>("SELECT brief_json FROM book_briefs WHERE book_id=?",active.id);
    const briefContext=briefRow?.brief_json?briefRow.brief_json:"No AI creation brief saved.";
    const prompt=[{role:"system" as const,content:"You are AI Core, a careful book-development partner inside Twizted Studio. Help the writer develop this specific book, preserve established canon, ask concise clarifying questions when necessary, and never claim to have changed manuscript files unless asked and the app actually saves a proposed revision.\nBOOK: "+active.title+"\nGENRE: "+active.genre+"\nBRIEF: "+briefContext+"\nCURRENT MANUSCRIPT EXCERPT: "+draft.slice(-12000)} ,...history.slice(-16).map(m=>({role:(m.speaker==="assistant"?"assistant":"user") as "assistant"|"user",content:m.content}))];
-   let streamed="";\n   const result=await localModel.chat(prompt,{maxTokens:700,temperature:0.7,onToken:(token)=>{streamed+=token;setChatMessages([...history,{speaker:"assistant",content:streamed}]);}});
+   let streamed="";
+   const result=await localModel.chat(prompt,{maxTokens:700,temperature:0.7,onToken:(token)=>{streamed+=token;setChatMessages([...history,{speaker:"assistant",content:streamed}]);}});
    const answer=result.text.trim()||"I couldn't produce a response. Try again with a shorter request.";
    await db.runAsync("INSERT INTO ai_messages(book_id,speaker,content) VALUES(?,?,?)",active.id,"assistant",answer);
    setChatMessages(old=>old.length>0&&old[old.length-1].speaker==="assistant"?[...old.slice(0,-1),{speaker:"assistant",content:answer}]:[...old,{speaker:"assistant",content:answer}]);
@@ -95,7 +96,7 @@ function Studio(){
    const result=await generateChapterDraft(localModel,brief,blueprint,next.number,previous);
    const version=await db.getFirstAsync<{v:number}>("SELECT COALESCE(MAX(version),0)+1 AS v FROM chapter_drafts WHERE book_id=? AND chapter_number=?",active.id,next.number);
    await db.runAsync("INSERT INTO chapter_drafts(book_id,chapter_number,title,body,status,version,word_count) VALUES(?,?,?,?,?,?,?)",active.id,next.number,result.title,result.body,"draft",version?.v??1,result.wordCount);
-   setChapterDrafts(await db.getAllAsync<{chapter_number:number;title:string;body:string;word_count:number;status:string}>("SELECT chapter_number,title,body,word_count,status FROM chapter_drafts WHERE book_id=? ORDER BY chapter_number,version DESC",active.id));
+   setChapterDrafts(await db.getAllAsync<{chapter_number:number;title:string;body:string;word_count:number;status:string}>("SELECT d.chapter_number,d.title,d.body,d.word_count,d.status FROM chapter_drafts d WHERE d.book_id=? AND d.version=(SELECT MAX(v.version) FROM chapter_drafts v WHERE v.book_id=d.book_id AND v.chapter_number=d.chapter_number) ORDER BY d.chapter_number",active.id));
    Alert.alert("Chapter draft saved",`Chapter ${next.number} contains ${result.wordCount.toLocaleString()} words. ${result.meetsTarget?"It is close to the requested length.":"It is below the target and should be expanded during review."} It remains a separate draft and has not replaced the manuscript.`);
   }catch(error){Alert.alert("Chapter drafting failed",error instanceof Error?error.message:"The local model could not complete this chapter.");}
   finally{setGenerating(false);}
