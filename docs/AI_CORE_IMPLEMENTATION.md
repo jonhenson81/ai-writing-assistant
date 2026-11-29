@@ -33,7 +33,7 @@
 - Add model metadata beyond the GGUF header, free-space checks, and memory-aware context settings. Model imports use a unique temporary destination and validate the GGUF header before updating the active model record; the previous model is retained if import or database update fails.
 - Add per-chapter editing, regeneration controls, richer continuity review, and chapter-level comparison. Draft approval and manuscript assembly are implemented.
 - Improve candidate comparison with word-count and chapter-level diffs. Pending candidates, explicit approve/reject, named snapshots, and restore controls are implemented.
-- Add robust backup/export/import and database migration tests.
+- Markdown manuscript import/export is implemented through the device share sheet; full-project backup/restore and database migration tests remain.
 - Add automated TypeScript and pipeline tests, then produce signed distribution builds.
 
 ## Verification status
