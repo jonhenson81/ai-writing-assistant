@@ -2,7 +2,7 @@ import React,{useEffect,useState} from "react";
 import {ActivityIndicator,Alert,Modal,Platform,Pressable,SafeAreaView,ScrollView,StatusBar,StyleSheet,Text,TextInput,View} from "react-native";
 import {SQLiteDatabase,SQLiteProvider,useSQLiteContext} from "expo-sqlite";
 import * as DocumentPicker from "expo-document-picker";
-import {Directory,File,Paths} from "expo-file-system";
+import {Directory,File,FileMode,Paths} from "expo-file-system";
 import {LocalModelSession} from "./src/ai-core/local-model";
 import {generateStoryBlueprint,generateChapterDraft,reviseBookSections} from "./src/ai-core/pipeline";
 import {StoryBlueprint} from "./src/ai-core/types";
@@ -39,7 +39,7 @@ function Studio(){
  async function refresh(){setBooks(await db.getAllAsync<Book>("SELECT * FROM books ORDER BY id DESC"));setPeople(await db.getAllAsync<Character>("SELECT * FROM characters ORDER BY id DESC"));setModel(await db.getFirstAsync<{name:string;uri:string;size_bytes:number}>("SELECT name,uri,size_bytes FROM local_models WHERE id=1"));setBusy(false);}
  useEffect(()=>{refresh().catch(()=>setBusy(false));return ()=>{void localModel.unload();};},[localModel]);
  async function createBook(){if(!title.trim())return Alert.alert("Title required","Enter a working title.");await db.runAsync("INSERT INTO books(title,genre) VALUES(?,?)",title.trim(),genre.trim());setTitle("");setGenre("");setModal(false);await refresh();setTab("Library");}
- async function openBook(b:Book){setActive(b);setDraft(b.manuscript);const history=await db.getAllAsync<{speaker:string;content:string}>("SELECT speaker,content FROM ai_messages WHERE book_id=? ORDER BY id",b.id);setChatMessages(history);const saved=await db.getFirstAsync<{blueprint_json:string}>("SELECT blueprint_json FROM story_blueprints WHERE book_id=?",b.id);setBlueprint(saved?JSON.parse(saved.blueprint_json) as StoryBlueprint:null);setChapterDrafts(await db.getAllAsync<{chapter_number:number;title:string;body:string;word_count:number;status:string}>("SELECT chapter_number,title,body,word_count,status FROM chapter_drafts WHERE book_id=? ORDER BY chapter_number,version DESC",b.id));setTab("Editor");}
+ async function openBook(b:Book){setActive(b);setDraft(b.manuscript);const history=await db.getAllAsync<{speaker:string;content:string}>("SELECT speaker,content FROM ai_messages WHERE book_id=? ORDER BY id",b.id);setChatMessages(history);const saved=await db.getFirstAsync<{blueprint_json:string}>("SELECT blueprint_json FROM story_blueprints WHERE book_id=?",b.id);setBlueprint(saved?JSON.parse(saved.blueprint_json) as StoryBlueprint:null);setChapterDrafts(await db.getAllAsync<{chapter_number:number;title:string;body:string;word_count:number;status:string}>("SELECT d.chapter_number,d.title,d.body,d.word_count,d.status FROM chapter_drafts d WHERE d.book_id=? AND d.version=(SELECT MAX(v.version) FROM chapter_drafts v WHERE v.book_id=d.book_id AND v.chapter_number=d.chapter_number) ORDER BY d.chapter_number",b.id));setTab("Editor");}
  async function save(){if(!active)return;await db.runAsync("UPDATE books SET manuscript=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",draft,active.id);await refresh();Alert.alert("Saved","Your draft is saved on this device.");}
  async function addPerson(){if(!active)return Alert.alert("Choose a book","Open a book first.");if(!person.trim())return;await db.runAsync("INSERT INTO characters(book_id,name,role) VALUES(?,?,?)",active.id,person.trim(),role.trim());setPerson("");setRole("");setPersonModal(false);await refresh();}
  async function saveBookBrief(){if(!briefTitle.trim()||!briefPremise.trim())return Alert.alert("A little more detail","Enter a working title and a story premise.");const result=await db.runAsync("INSERT INTO books(title,genre) VALUES(?,?)",briefTitle.trim(),briefGenre.trim());const bookId=Number(result.lastInsertRowId);const brief={title:briefTitle.trim(),genre:briefGenre,chapterCount:Number(briefChapters)||1,wordsPerChapter:Number(briefWords)||1000,premise:briefPremise,tone:briefTone,pointOfView:briefPOV,audience:briefAudience};await db.runAsync("INSERT INTO book_briefs(book_id,brief_json) VALUES(?,?)",bookId,JSON.stringify(brief));setActive({id:bookId,title:brief.title,genre:brief.genre,manuscript:""});setBlueprint(null);setChapterDrafts([]);setChatMessages([]);await refresh();Alert.alert("Book brief saved","The project and AI creation brief are saved locally. Connect a local language model to generate the outline and manuscript.");setTab("AI Core");}
@@ -142,9 +142,13 @@ function Studio(){
    const destination=new File(folder,asset.name.replace(/[^a-zA-Z0-9._-]/g,"_"));
    if(destination.exists)destination.delete();
    await new File(asset.uri).copy(destination);
+   const header=destination.open(FileMode.ReadOnly);const magic=header.readBytesSync(4);header.close();
+   if(String.fromCharCode(...magic)!=="GGUF"){destination.delete();throw new Error("The selected file does not have a valid GGUF header.");}
+   await localModel.unload();
+   const previousUri=model?.uri;
    await db.runAsync("INSERT OR REPLACE INTO local_models(id,name,uri,size_bytes) VALUES(1,?,?,?)",asset.name,destination.uri,asset.size);
    setModel({name:asset.name,uri:destination.uri,size_bytes:asset.size});
-   await localModel.unload();
+   if(previousUri&&previousUri!==destination.uri)new File(previousUri).delete();
    Alert.alert("Model added","The GGUF model is stored inside Twizted Studio on this device. Load it when you start an AI Core conversation.");
   }catch(error){Alert.alert("Model import failed",error instanceof Error?error.message:"Could not copy the selected model into app storage.");}
   finally{setModelBusy(false);}
