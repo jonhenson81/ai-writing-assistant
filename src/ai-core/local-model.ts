@@ -50,7 +50,7 @@ export class LocalModelSession {
           messages,
           n_predict: options.maxTokens ?? 512,
           temperature: options.temperature ?? 0.7,
-          stop: ["</s>", "<|end|>", "<|eot_id|>", "<|im_end|>"],
+          stop: ["</s>", "<|end|>", "<|eot_id|>", "<|end_of_text|>", "<|im_end|>", "<|EOT|>", "<|END_OF_TURN_TOKEN|>", "<|end_of_turn|>", "<|endoftext|>"],
         },
         (data) => options.onToken?.(data.token),
       );
