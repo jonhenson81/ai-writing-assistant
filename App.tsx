@@ -154,6 +154,7 @@ function Studio(){
    if(!asset.size||asset.size<1024*1024)return Alert.alert("Model file looks invalid","The selected file is missing a valid size.");
    const folder=new Directory(Paths.document,"models");folder.create({idempotent:true,intermediates:true});
    const destination=new File(folder,asset.name.replace(/[^a-zA-Z0-9._-]/g,"_"));
+   if(model&&model.uri===destination.uri)await localModel.unload();
    if(destination.exists)destination.delete();
    await new File(asset.uri).copy(destination);
    const header=destination.open(FileMode.ReadOnly);const magic=header.readBytesSync(4);header.close();
