@@ -18,7 +18,17 @@
       "supportsTablet": true
     },
     "plugins": [
-      "expo-sqlite"
+      "expo-sqlite",
+      [
+        "llama.rn",
+        {
+          "enableEntitlements": true,
+          "entitlementsProfile": "production",
+          "forceCxx20": true,
+          "enableOpenCL": true
+        }
+      ],
+      "expo-build-properties"
     ]
   }
 }
