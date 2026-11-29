@@ -1,11 +1,12 @@
 import React,{useEffect,useState} from "react";
 import {ActivityIndicator,Alert,Modal,Platform,Pressable,SafeAreaView,ScrollView,StatusBar,StyleSheet,Text,TextInput,View} from "react-native";
-import {SQLiteDatabase,SQLiteProvider,useSQLiteContext} from "expo-sqlite";
+import {SQLiteProvider,useSQLiteContext} from "expo-sqlite";
+import type {SQLiteDatabase} from "expo-sqlite";
 import * as DocumentPicker from "expo-document-picker";
 import {Directory,File,FileMode,Paths} from "expo-file-system";
 import {LocalModelSession} from "./src/ai-core/local-model";
 import {generateStoryBlueprint,generateChapterDraft,reviseBookSections} from "./src/ai-core/pipeline";
-import {StoryBlueprint} from "./src/ai-core/types";
+import type {StoryBlueprint} from "./src/ai-core/types";
 type Book={id:number;title:string;genre:string;manuscript:string};
 type Character={id:number;book_id:number;name:string;role:string};
 const C={bg:"#0D0B14",panel:"#171321",line:"#332943",purple:"#A879FF",button:"#7446C8",text:"#F6F1FF",muted:"#A99EB8",green:"#78D6B0"};
