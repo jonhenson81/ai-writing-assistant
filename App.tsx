@@ -4,7 +4,7 @@ import {SQLiteDatabase,SQLiteProvider,useSQLiteContext} from "expo-sqlite";
 import * as DocumentPicker from "expo-document-picker";
 import {Directory,File,Paths} from "expo-file-system";
 import {LocalModelSession} from "./src/ai-core/local-model";
-import {generateStoryBlueprint,generateChapterDraft} from "./src/ai-core/pipeline";
+import {generateStoryBlueprint,generateChapterDraft,reviseBookSections} from "./src/ai-core/pipeline";
 import {StoryBlueprint} from "./src/ai-core/types";
 type Book={id:number;title:string;genre:string;manuscript:string};
 type Character={id:number;book_id:number;name:string;role:string};
@@ -32,7 +32,7 @@ CREATE INDEX IF NOT EXISTS idx_generation_jobs_book ON generation_jobs(book_id,i
 export default function App(){return <SQLiteProvider databaseName="twizted-studio.db" onInit={migrate}><Studio/></SQLiteProvider>;}
 function Studio(){
  const db=useSQLiteContext(),[tab,setTab]=useState("Home"),[books,setBooks]=useState<Book[]>([]),[people,setPeople]=useState<Character[]>([]),[active,setActive]=useState<Book|null>(null),[busy,setBusy]=useState(true);
- const [model,setModel]=useState<{name:string;uri:string;size_bytes:number}|null>(null),[modelBusy,setModelBusy]=useState(false),[generating,setGenerating]=useState(false),[blueprint,setBlueprint]=useState<StoryBlueprint|null>(null),[chapterDrafts,setChapterDrafts]=useState<{chapter_number:number;title:string;body:string;word_count:number;status:string}[]>([]);
+ const [model,setModel]=useState<{name:string;uri:string;size_bytes:number}|null>(null),[modelBusy,setModelBusy]=useState(false),[generating,setGenerating]=useState(false),[blueprint,setBlueprint]=useState<StoryBlueprint|null>(null),[chapterDrafts,setChapterDrafts]=useState<{chapter_number:number;title:string;body:string;word_count:number;status:string}[]>([]),[revisionRequest,setRevisionRequest]=useState(""),[candidate,setCandidate]=useState<{id:number;content:string;summary:string}|null>(null);
  const localModel=React.useMemo(()=>new LocalModelSession(),[]);
  const [modal,setModal]=useState(false),[personModal,setPersonModal]=useState(false),[title,setTitle]=useState(""),[genre,setGenre]=useState(""),[draft,setDraft]=useState(""),[person,setPerson]=useState(""),[role,setRole]=useState("");
  const [briefTitle,setBriefTitle]=useState(""),[briefGenre,setBriefGenre]=useState("Fantasy"),[briefChapters,setBriefChapters]=useState("30"),[briefWords,setBriefWords]=useState("2000"),[briefPremise,setBriefPremise]=useState(""),[briefTone,setBriefTone]=useState("Cinematic"),[briefPOV,setBriefPOV]=useState("Third person"),[briefAudience,setBriefAudience]=useState("Adult"),[chatText,setChatText]=useState(""),[chatMessages,setChatMessages]=useState<{speaker:string;content:string}[]>([]);
@@ -99,6 +99,37 @@ function Studio(){
   }catch(error){Alert.alert("Chapter drafting failed",error instanceof Error?error.message:"The local model could not complete this chapter.");}
   finally{setGenerating(false);}
  }
+ async function proposeWholeBookRevision(){
+  if(!active)return Alert.alert("Choose a book","Open a book before requesting a revision.");
+  if(!model)return Alert.alert("Local model required","Import a GGUF model in Settings first.");
+  if(!revisionRequest.trim())return Alert.alert("Revision direction required","Describe what you want changed across the book.");
+  if(generating)return;setGenerating(true);
+  try{
+   const row=await db.getFirstAsync<{brief_json:string}>("SELECT brief_json FROM book_briefs WHERE book_id=?",active.id);
+   const brief=row?JSON.parse(row.brief_json):{title:active.title,genre:active.genre,premise:active.manuscript.slice(0,3000)};
+   const saved=await db.getAllAsync<{chapter_number:number;title:string;body:string}>("SELECT d.chapter_number,d.title,d.body FROM chapter_drafts d WHERE d.book_id=? AND d.version=(SELECT MAX(v.version) FROM chapter_drafts v WHERE v.book_id=d.book_id AND v.chapter_number=d.chapter_number) ORDER BY d.chapter_number",active.id);
+   const sections=saved.length?saved:(active.manuscript.trim()?[{chapter_number:1,title:active.title,body:active.manuscript}]:[]);
+   const baseContent=sections.map(section=>"Chapter "+section.chapter_number+": "+section.title+"\n\n"+section.body).join("\n\n");
+   if(!baseContent.trim())throw new Error("Draft at least one chapter or add manuscript text before requesting a whole-book revision.");
+   await localModel.load({modelUri:model.uri,contextSize:4096,gpuLayers:0});
+   const revised=await reviseBookSections(localModel,brief,blueprint,sections.map(section=>({number:section.chapter_number,title:section.title,body:section.body})),revisionRequest.trim());
+   const snapshot=await db.runAsync("INSERT INTO manuscript_versions(book_id,label,content) VALUES(?,?,?)",active.id,"Before proposed revision",baseContent);
+   const summary="Proposed whole-book revision across "+sections.length+" section(s). Direction: "+revisionRequest.trim();
+   const inserted=await db.runAsync("INSERT INTO revision_candidates(book_id,label,scope,request,base_version_id,candidate_content,change_summary,status) VALUES(?,?,?,?,?,?,?,?)",active.id,"Whole-book revision","whole_book",revisionRequest.trim(),Number(snapshot.lastInsertRowId),revised,summary,"pending");
+   setCandidate({id:Number(inserted.lastInsertRowId),content:revised,summary});
+   Alert.alert("Revision candidate ready","A separate candidate has been saved. Your current manuscript and chapter drafts are unchanged until you explicitly approve it.");
+  }catch(error){Alert.alert("Revision could not be prepared",error instanceof Error?error.message:"The local model could not complete the requested revision.");}
+  finally{setGenerating(false);}
+ }
+ async function approveRevision(){
+  if(!active||!candidate)return;
+  await db.runAsync("INSERT INTO manuscript_versions(book_id,label,content) VALUES(?,?,?)",active.id,"Approved whole-book revision",candidate.content);
+  await db.runAsync("UPDATE books SET manuscript=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",candidate.content,active.id);
+  await db.runAsync("UPDATE revision_candidates SET status='approved',reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'",candidate.id);
+  setDraft(candidate.content);setActive({...active,manuscript:candidate.content});setCandidate(null);await refresh();
+  Alert.alert("Revision approved","The new version is now the book's manuscript. The previous version remains in version history.");
+ }
+ async function rejectRevision(){if(!candidate)return;await db.runAsync("UPDATE revision_candidates SET status='rejected',reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'",candidate.id);setCandidate(null);Alert.alert("Candidate rejected","Your original manuscript and chapter drafts remain unchanged.");}
  async function importLocalModel(){
   if(modelBusy)return;setModelBusy(true);
   try{
