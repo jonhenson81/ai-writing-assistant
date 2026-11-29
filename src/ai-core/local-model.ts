@@ -18,23 +18,44 @@ type NativeContext = Awaited<ReturnType<typeof initLlama>>;
 export class LocalModelSession {
   private context: NativeContext | null = null;
   private busy = false;
+  private gpuFallback = false;
+  private requestedGpuLayers = 0;
 
   async load(options: EngineOptions) {
     if (this.context) return;
     if (!options.modelUri.startsWith("file://")) {
       throw new Error("The model must be selected from local device storage.");
     }
-    this.context = await initLlama({
-      model: options.modelUri,
-      n_ctx: options.contextSize ?? 4096,
-      n_threads: options.threads,
-      n_gpu_layers: options.gpuLayers ?? 0,
-      use_mlock: true,
-    });
+    this.requestedGpuLayers = options.gpuLayers ?? 0;
+    this.gpuFallback = false;
+    try {
+      this.context = await initLlama({
+        model: options.modelUri,
+        n_ctx: options.contextSize ?? 4096,
+        n_threads: options.threads,
+        n_gpu_layers: this.requestedGpuLayers,
+        use_mlock: true,
+      });
+    } catch (error) {
+      if (this.requestedGpuLayers <= 0) throw error;
+      this.gpuFallback = true;
+      this.context = await initLlama({
+        model: options.modelUri,
+        n_ctx: options.contextSize ?? 4096,
+        n_threads: options.threads,
+        n_gpu_layers: 0,
+        use_mlock: true,
+      });
+    }
   }
 
   isLoaded() {
     return this.context !== null;
+  }
+
+  getAccelerationMode() {
+    if (this.gpuFallback) return "CPU fallback (GPU initialization failed)";
+    return this.requestedGpuLayers > 0 ? "GPU offload requested" : "CPU only";
   }
 
   async chat(
@@ -65,5 +86,7 @@ export class LocalModelSession {
     const context = this.context;
     this.context = null;
     await context.release();
+    this.gpuFallback = false;
+    this.requestedGpuLayers = 0;
   }
 }
