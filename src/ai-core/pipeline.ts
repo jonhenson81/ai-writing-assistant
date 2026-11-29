@@ -161,3 +161,30 @@ export async function generateChapterDraft(
     meetsTarget: countWords(body) >= targetWords * 0.9,
   };
 }
+
+export type RevisionSection = { number: number; title: string; body: string };
+
+/** Rewrites bounded chapter sections independently; callers must store the result as a pending candidate. */
+export async function reviseBookSections(
+  provider: ChatProvider,
+  brief: BookBrief,
+  blueprint: StoryBlueprint | null,
+  sections: RevisionSection[],
+  direction: string,
+): Promise<string> {
+  if (!direction.trim()) throw new Error("Describe the direction for the revision.");
+  if (!sections.length) throw new Error("There is no manuscript content to revise.");
+  const revised: string[] = [];
+  for (const section of sections) {
+    if (!section.body.trim()) continue;
+    const result = await provider.chat([
+      { role: "system", content: "You are a meticulous developmental editor and novelist. Rewrite the supplied chapter to fulfill the writer's revision direction. Preserve the chapter's core events and established canon unless the writer explicitly asks to change them. Write polished chapter prose only." },
+      { role: "user", content: `Apply this revision direction across the book: ${direction}\n\nRevise chapter ${section.number}: ${section.title}. Maintain continuity with the book brief and story canon. Keep approximately the same chapter length unless the requested changes require otherwise. Do not summarize. Return only the complete revised chapter.\nBOOK BRIEF:\n${JSON.stringify(brief)}\nSTORY CANON:\n${JSON.stringify(blueprint ? { characters: blueprint.characters, continuityConstraints: blueprint.continuityConstraints, plotArcs: blueprint.plotArcs } : {})}\nCURRENT CHAPTER:\n${section.body}` },
+    ], { maxTokens: 3000, temperature: 0.68 });
+    const body = result.text.trim();
+    if (!body) throw new Error(`The model returned an empty revision for chapter ${section.number}. No candidate was saved.`);
+    revised.push(`Chapter ${section.number}: ${section.title}\n\n${body}`);
+  }
+  if (!revised.length) throw new Error("No chapter content was available to revise.");
+  return revised.join("\n\n");
+}
