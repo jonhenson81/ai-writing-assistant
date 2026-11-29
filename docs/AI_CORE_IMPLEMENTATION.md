@@ -15,9 +15,9 @@
 2. Generate a structured story blueprint with a high-level plan and chapter outlines in batches of eight.
 3. Persist the proposed blueprint locally and display the chapter outline for review.
 4. Draft the next missing chapter as a separate chapter draft. The drafting helper uses the book brief, chapter plan, character canon, continuity constraints, and previous chapter ending.
-5. Check the chapter word count against the requested target and flag drafts that fall materially short.
-6. Keep chapter drafts separate from the approved manuscript. Revisions and promotion must remain explicit.
-7. Propose a whole-book revision by rewriting chapter sections in bounded calls, save it as a pending candidate, and require explicit approval or rejection. Approval creates a named manuscript version; the pre-revision snapshot remains available.
+5. Check the chapter word count against the requested target; continue drafting in bounded continuation passes when the output is short, and clearly flag drafts that still fall below 90% of target.
+6. Keep chapter drafts separate from the approved manuscript. Writers can edit or regenerate individual chapters; each edit/regeneration creates a new chapter version. Approval replaces matching numbered manuscript chapters while preserving pre-existing manual text and a rollback snapshot.
+7. Propose a whole-book revision by rewriting chapter sections in bounded calls, save it as a pending candidate, and require explicit approval or rejection. A candidate is tied to its base snapshot; promotion is blocked if the manuscript or chapter drafts changed after the candidate was created. Approval creates a named manuscript version; the pre-revision snapshot remains available.
 
 ## Safety and data boundaries
 
@@ -30,7 +30,7 @@
 ## Remaining engineering work
 
 - Build and device-test the native runtime and GGUF import path on Android and iOS.
-- Add model metadata beyond the GGUF header, free-space checks, and memory-aware context settings. Model replacement now validates a temporary copy before replacing the existing file.
+- Add model metadata beyond the GGUF header, free-space checks, and memory-aware context settings. Model imports use a unique temporary destination and validate the GGUF header before updating the active model record; the previous model is retained if import or database update fails.
 - Add per-chapter editing, regeneration controls, richer continuity review, and chapter-level comparison. Draft approval and manuscript assembly are implemented.
 - Improve candidate comparison with word-count and chapter-level diffs. Pending candidates, explicit approve/reject, named snapshots, and restore controls are implemented.
 - Add robust backup/export/import and database migration tests.
