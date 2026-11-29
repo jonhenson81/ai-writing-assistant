@@ -1,0 +1,39 @@
+# AI Core implementation status
+
+## Connected runtime
+
+- `llama.rn` provides the native llama.cpp bridge for local GGUF inference on Android and iOS.
+- The project uses React Native's New Architecture, as required by current llama.rn releases.
+- A single `LocalModelSession` retains the native context between requests, avoiding model reloads for every turn.
+- The writer imports a GGUF file through the platform document picker. Twizted Studio copies it into app-private document storage and records its local URI and size in SQLite.
+- AI Core chat sends the current book brief, a bounded manuscript excerpt, and recent book-scoped messages to the local model. Tokens stream into the conversation. No remote inference endpoint is configured.
+
+## Book workflow now implemented
+
+1. Save an AI-assisted book brief locally.
+2. Generate a structured story blueprint with a high-level plan and chapter outlines in batches of eight.
+3. Persist the proposed blueprint locally and display the chapter outline for review.
+4. Draft the next missing chapter as a separate chapter draft. The drafting helper uses the book brief, chapter plan, character canon, continuity constraints, and previous chapter ending.
+5. Check the chapter word count against the requested target and flag drafts that fall materially short.
+6. Keep chapter drafts separate from the approved manuscript. Revisions and promotion must remain explicit.
+
+## Safety and data boundaries
+
+- GGUF models are selected by the writer and stored in the app's private document directory.
+- No cloud account, remote inference, or online research is required by these workflows.
+- A missing model is treated as an unavailable inference provider; the app does not fabricate assistant responses.
+- The local model context is retained across chat and drafting requests and released when the studio screen is unmounted.
+- Story plans and drafts are persisted per book. The database has separate tables for generation jobs, blueprint revisions, chapter versions, manuscript versions, and revision candidates.
+
+## Remaining engineering work
+
+- Build and device-test the native runtime and GGUF import path on Android and iOS.
+- Add model metadata validation, free-space checks, model deletion/switching, and memory-aware context settings.
+- Add chapter review/edit/approve controls and assemble approved chapter drafts into the manuscript.
+- Implement non-destructive whole-book revision candidates with side-by-side comparison, explicit approval, and restore.
+- Add robust backup/export/import and database migration tests.
+- Add automated TypeScript and pipeline tests, then produce signed distribution builds.
+
+## Verification status
+
+GitHub Actions is currently failing before any job steps execute. The recent runs create a job but report no executed steps and no runner assignment. This means the TypeScript check, Expo prebuild, and Android Gradle build have not run; no APK is verified yet.
