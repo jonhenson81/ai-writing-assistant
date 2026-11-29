@@ -15,7 +15,7 @@
 3. Persist the proposed blueprint locally and display the chapter outline for review.
 4. Draft the next missing chapter as a separate chapter draft. The drafting helper uses the book brief, chapter plan, character canon, continuity constraints, and previous chapter ending.
 5. Check the chapter word count against the requested target and flag drafts that fall materially short.
-6. Keep chapter drafts separate from the approved manuscript. Revisions and promotion must remain explicit.
+6. Keep chapter drafts separate from the approved manuscript. Revisions and promotion must remain explicit.\n7. Propose a whole-book revision by rewriting chapter sections in bounded calls, save it as a pending candidate, and require explicit approval or rejection. Approval creates a named manuscript version; the pre-revision snapshot remains available.
 
 ## Safety and data boundaries
 
@@ -30,7 +30,7 @@
 - Build and device-test the native runtime and GGUF import path on Android and iOS.
 - Add model metadata validation, free-space checks, model deletion/switching, and memory-aware context settings.
 - Add chapter review/edit/approve controls and assemble approved chapter drafts into the manuscript.
-- Implement non-destructive whole-book revision candidates with side-by-side comparison, explicit approval, and restore.
+- Improve candidate comparison with word-count and chapter-level diffs, and add restore controls for named versions.
 - Add robust backup/export/import and database migration tests.
 - Add automated TypeScript and pipeline tests, then produce signed distribution builds.
 
