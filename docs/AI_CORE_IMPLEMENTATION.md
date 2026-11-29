@@ -4,6 +4,7 @@
 
 - `llama.rn` provides the native llama.cpp bridge for local GGUF inference on Android and iOS.
 - The project uses React Native's New Architecture, as required by current llama.rn releases.
+- The native bridge is pinned to `llama.rn` `0.13.0-rc.12`, a release-candidate build. Treat the integration as experimental until native builds and real-device tests pass on Android and iOS.
 - A single `LocalModelSession` retains the native context between requests, avoiding model reloads for every turn.
 - The writer imports a GGUF file through the platform document picker. Twizted Studio copies it into app-private document storage and records its local URI and size in SQLite.
 - AI Core chat sends the current book brief, a bounded manuscript excerpt, and recent book-scoped messages to the local model. Tokens stream into the conversation. No remote inference endpoint is configured.
