@@ -59,7 +59,7 @@ function Studio(){
    let streamed="";\n   const result=await localModel.chat(prompt,{maxTokens:700,temperature:0.7,onToken:(token)=>{streamed+=token;setChatMessages([...history,{speaker:"assistant",content:streamed}]);}});
    const answer=result.text.trim()||"I couldn't produce a response. Try again with a shorter request.";
    await db.runAsync("INSERT INTO ai_messages(book_id,speaker,content) VALUES(?,?,?)",active.id,"assistant",answer);
-   setChatMessages(old=>[...old,{speaker:"assistant",content:answer}]);
+   setChatMessages(old=>old.length&&old[old.length-1].speaker==="assistant"?[...old.slice(0,-1),{speaker:"assistant",content:answer}]:[...old,{speaker:"assistant",content:answer}]);
   }catch(error){Alert.alert("AI Core could not respond",error instanceof Error?error.message:"The local model failed to load or generate.");}
   finally{setGenerating(false);}
  }
