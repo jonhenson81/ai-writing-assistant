@@ -101,9 +101,10 @@ function Studio(){
  }
  async function approveChapterDrafts(){
   if(!active||!chapterDrafts.length)return Alert.alert("No chapter drafts","Generate at least one chapter before approving drafts.");
-  const assembled=[...chapterDrafts].sort((a,b)=>a.chapter_number-b.chapter_number).map(ch=>"Chapter "+ch.chapter_number+": "+ch.title+"\n\n"+ch.body).join("\n\n");
   const current=active.manuscript.trim();
-  if(current.includes(assembled))return Alert.alert("Already in manuscript","These chapter drafts already appear in the current manuscript.");
+  const pending=[...chapterDrafts].sort((a,b)=>a.chapter_number-b.chapter_number).filter(ch=>!current.includes("Chapter "+ch.chapter_number+": "+ch.title));
+  if(!pending.length)return Alert.alert("Already in manuscript","All current chapter drafts already appear in the manuscript.");
+  const assembled=pending.map(ch=>"Chapter "+ch.chapter_number+": "+ch.title+"\n\n"+ch.body).join("\n\n");
   if(current)await db.runAsync("INSERT INTO manuscript_versions(book_id,label,content) VALUES(?,?,?)",active.id,"Before adding approved chapter drafts",active.manuscript);
   const next=[current,assembled].filter(Boolean).join("\n\n");
   await db.runAsync("UPDATE books SET manuscript=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",next,active.id);
