@@ -11,13 +11,13 @@
 
 ## Book workflow now implemented
 
-1. Save an AI-assisted book brief locally.
+1. Save an AI-assisted book brief locally, including genre, editable chapter/word targets, tone, POV, audience, themes, setting, cast, ending preference, and content boundaries.
 2. Generate a structured story blueprint with a high-level plan and chapter outlines in batches of eight.
 3. Persist the proposed blueprint locally, display the chapter outline for review, and sync generated character goals, conflicts, and arcs into the book's editable Story Bible without overwriting non-empty writer-authored fields.
 4. Draft the next missing chapter or generate all remaining chapters sequentially. Each chapter is saved immediately as a separate draft, so a later failure or app interruption does not discard earlier completed chapters. The drafting helper uses the book brief, chapter plan, character canon, continuity constraints, and previous chapter ending.
 5. Check the chapter word count against the requested target; continue drafting in bounded continuation passes when the output is short, and clearly flag drafts that still fall below 90% of target.
 6. Keep chapter drafts separate from the approved manuscript. Writers can edit or regenerate individual chapters; each edit/regeneration creates a new chapter version. Approval replaces matching numbered manuscript chapters while preserving pre-existing manual text and a rollback snapshot.
-7. Propose a whole-book revision by rewriting chapter sections in bounded calls, save it as a pending candidate, and require explicit approval or rejection. A candidate is tied to its base snapshot; promotion is blocked if the manuscript or chapter drafts changed after the candidate was created. Approval creates a named manuscript version; the pre-revision snapshot remains available.
+7. Propose a whole-book revision by rewriting each chapter in bounded passage chunks to fit mobile context limits, save it as a pending candidate, and require explicit approval or rejection. A candidate is tied to its base snapshot; promotion is blocked if the manuscript or chapter drafts changed after the candidate was created. Approval creates a named manuscript version; the pre-revision snapshot remains available.
 
 ## Safety and data boundaries
 
@@ -31,7 +31,7 @@
 
 - Build and device-test the native runtime and GGUF import path on Android and iOS.
 - Add model metadata beyond the GGUF header and memory-aware context settings. Imports now check available storage, use a unique temporary destination, and validate the GGUF header before updating the active model record; the previous model is retained if import or database update fails.
-- Add per-chapter editing, regeneration controls, richer continuity review, and chapter-level comparison. Draft approval and manuscript assembly are implemented.
+- Add richer continuity review, chapter-level comparison, and cross-book story-bible search. Per-chapter editing, regeneration, versioning, and manuscript assembly are implemented.
 - Improve candidate comparison with word-count and chapter-level diffs. Pending candidates, explicit approve/reject, named snapshots, and restore controls are implemented.
 - Markdown manuscript import/export is implemented through the device share sheet; full-project backup/restore and database migration tests remain.
 - Add automated TypeScript and pipeline tests, then produce signed distribution builds.
