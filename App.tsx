@@ -14,6 +14,14 @@ CREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY AUTOINCREMENT,book_id IN
 CREATE TABLE IF NOT EXISTS book_briefs(id INTEGER PRIMARY KEY AUTOINCREMENT,book_id INTEGER NOT NULL UNIQUE,brief_json TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS ai_messages(id INTEGER PRIMARY KEY AUTOINCREMENT,book_id INTEGER,speaker TEXT NOT NULL,content TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS manuscript_versions(id INTEGER PRIMARY KEY AUTOINCREMENT,book_id INTEGER NOT NULL,label TEXT NOT NULL,content TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS story_blueprints(id INTEGER PRIMARY KEY AUTOINCREMENT,book_id INTEGER NOT NULL UNIQUE,blueprint_json TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'draft',revision INTEGER NOT NULL DEFAULT 1,updated_at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS generation_jobs(id INTEGER PRIMARY KEY AUTOINCREMENT,book_id INTEGER NOT NULL,job_type TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'queued',input_json TEXT NOT NULL,output_json TEXT,error TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP,updated_at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS chapter_drafts(id INTEGER PRIMARY KEY AUTOINCREMENT,book_id INTEGER NOT NULL,chapter_number INTEGER NOT NULL,title TEXT NOT NULL DEFAULT '',body TEXT NOT NULL DEFAULT '',status TEXT NOT NULL DEFAULT 'draft',version INTEGER NOT NULL DEFAULT 1,word_count INTEGER NOT NULL DEFAULT 0,created_at TEXT DEFAULT CURRENT_TIMESTAMP,updated_at TEXT DEFAULT CURRENT_TIMESTAMP,UNIQUE(book_id,chapter_number,version));
+CREATE TABLE IF NOT EXISTS revision_candidates(id INTEGER PRIMARY KEY AUTOINCREMENT,book_id INTEGER NOT NULL,label TEXT NOT NULL,scope TEXT NOT NULL,request TEXT NOT NULL,base_version_id INTEGER,candidate_content TEXT NOT NULL,change_summary TEXT NOT NULL DEFAULT '',status TEXT NOT NULL DEFAULT 'pending',created_at TEXT DEFAULT CURRENT_TIMESTAMP,reviewed_at TEXT);
+CREATE INDEX IF NOT EXISTS idx_ai_messages_book ON ai_messages(book_id,id);
+CREATE INDEX IF NOT EXISTS idx_chapter_drafts_book ON chapter_drafts(book_id,chapter_number,version);
+CREATE INDEX IF NOT EXISTS idx_generation_jobs_book ON generation_jobs(book_id,id);
+
 `);}
 export default function App(){return <SQLiteProvider databaseName="twizted-studio.db" onInit={migrate}><Studio/></SQLiteProvider>;}
 function Studio(){
