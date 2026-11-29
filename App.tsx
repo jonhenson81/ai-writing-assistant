@@ -99,6 +99,18 @@ function Studio(){
   }catch(error){Alert.alert("Chapter drafting failed",error instanceof Error?error.message:"The local model could not complete this chapter.");}
   finally{setGenerating(false);}
  }
+ async function approveChapterDrafts(){
+  if(!active||!chapterDrafts.length)return Alert.alert("No chapter drafts","Generate at least one chapter before approving drafts.");
+  const assembled=[...chapterDrafts].sort((a,b)=>a.chapter_number-b.chapter_number).map(ch=>"Chapter "+ch.chapter_number+": "+ch.title+"\n\n"+ch.body).join("\n\n");
+  const current=active.manuscript.trim();
+  if(current.includes(assembled))return Alert.alert("Already in manuscript","These chapter drafts already appear in the current manuscript.");
+  if(current)await db.runAsync("INSERT INTO manuscript_versions(book_id,label,content) VALUES(?,?,?)",active.id,"Before adding approved chapter drafts",active.manuscript);
+  const next=[current,assembled].filter(Boolean).join("\n\n");
+  await db.runAsync("UPDATE books SET manuscript=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",next,active.id);
+  await db.runAsync("UPDATE chapter_drafts SET status='approved' WHERE book_id=?",active.id);
+  setDraft(next);setActive({...active,manuscript:next});await refresh();
+  Alert.alert("Chapter drafts approved","The current chapter drafts have been assembled into the manuscript. Previous manuscript content was preserved and versioned.");
+ }
  async function proposeWholeBookRevision(){
   if(!active)return Alert.alert("Choose a book","Open a book before requesting a revision.");
   if(!model)return Alert.alert("Local model required","Import a GGUF model in Settings first.");
