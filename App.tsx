@@ -161,13 +161,16 @@ function Studio(){
    if(!asset.name.toLowerCase().endsWith(".gguf"))return Alert.alert("Choose a GGUF model","Select a local .gguf model file.");
    if(!asset.size||asset.size<1024*1024)return Alert.alert("Model file looks invalid","The selected file is missing a valid size.");
    const folder=new Directory(Paths.document,"models");folder.create({idempotent:true,intermediates:true});
-   const destination=new File(folder,asset.name.replace(/[^a-zA-Z0-9._-]/g,"_"));
-   if(model&&model.uri===destination.uri)await localModel.unload();
-   if(destination.exists)destination.delete();
-   await new File(asset.uri).copy(destination);
-   const header=destination.open(FileMode.ReadOnly);const magic=header.readBytesSync(4);header.close();
-   if(String.fromCharCode(...magic)!=="GGUF"){destination.delete();throw new Error("The selected file does not have a valid GGUF header.");}
+   const safeName=asset.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+   const destination=new File(folder,safeName);
+   const temporary=new File(folder,safeName+"."+Date.now()+".importing");
+   if(temporary.exists)temporary.delete();
+   await new File(asset.uri).copy(temporary);
+   const header=temporary.open(FileMode.ReadOnly);const magic=header.readBytesSync(4);header.close();
+   if(String.fromCharCode(...magic)!=="GGUF"){temporary.delete();throw new Error("The selected file does not have a valid GGUF header.");}
    await localModel.unload();
+   if(destination.exists)destination.delete();
+   await temporary.move(destination);
    const previousUri=model?.uri;
    await db.runAsync("INSERT OR REPLACE INTO local_models(id,name,uri,size_bytes) VALUES(1,?,?,?)",asset.name,destination.uri,asset.size);
    setModel({name:asset.name,uri:destination.uri,size_bytes:asset.size});
