@@ -55,9 +55,14 @@ jobs:
         run: npx tsc --noEmit
       - name: Generate Android project
         run: npx expo prebuild --platform android --non-interactive --no-install
+      - name: Probe Gradle Plugin Portal
+        run: |
+          marker="https://plugins.gradle.org/m2/org/gradle/toolchains/foojay-resolver-convention/org.gradle.toolchains.foojay-resolver-convention.gradle.plugin/1.0.0/org.gradle.toolchains.foojay-resolver-convention.gradle.plugin-1.0.0.pom"
+          curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 3 "$marker" --output /tmp/foojay-plugin-marker.pom
+          grep -q "foojay-resolver-convention" /tmp/foojay-plugin-marker.pom
       - name: Build debug APK
         working-directory: android
-        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon --stacktrace --info
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
