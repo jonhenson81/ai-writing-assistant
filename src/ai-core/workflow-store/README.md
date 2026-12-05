@@ -1,0 +1,33 @@
+# Expo SQLite WorkflowExecutionStore Prototype
+
+**Status:** isolated prototype; not wired into the app  
+**Contract source:** `jonhenson81/CoreAI@cac1f9414e8862ed72167f531cfce149d958e490`
+
+## Files
+
+- `contract.ts` mirrors the CoreAI workflow execution interfaces and records the exact source commit.
+- `expo-sqlite-store.ts` implements the contract against the host-provided `SQLiteDatabase`.
+- `ensureWorkflowExecutionSchema(db)` creates an additive, dedicated `workflow_executions` table. It is explicit and is not called from `App.tsx`.
+- `ExpoSqliteWorkflowExecutionStore` does not open or close the database. The host owns the `SQLiteProvider` connection and lifecycle.
+
+## Atomicity design
+
+- Create is a single parameterized INSERT protected by the table's unique primary key.
+- Lease acquisition, checkpoint, and release use `withExclusiveTransactionAsync`.
+- Every statement inside an exclusive transaction uses only its `txn` connection.
+- Each compare-and-swap is a conditional UPDATE with the run ID, expected revision, status, lease owner, and expiry predicates in SQL.
+- Affected-row count must be exactly one for success.
+- The updated row is read on the same transaction connection before commit, then returned only after commit succeeds.
+- SQLITE_BUSY / locked errors receive a bounded retry. Compare-and-swap predicates are retained on every retry.
+
+## Deliberate limits
+
+- No app integration, UI changes, or database migration invocation.
+- No use or modification of the existing `generation_jobs` table.
+- No manuscript, chapter, revision, or Story Bible fields are stored here.
+- No production-readiness claim. Real Android SQLite contention, process-death, and lifecycle tests remain required.
+- This module is an adapter spike. Its behavior must pass the canonical Atlas scenarios before integration.
+
+## First verification
+
+Run `npm ci`, `npx expo install --check`, `npx expo-doctor`, `npx tsc --noEmit`, and the Android prebuild/build workflow. Static compilation is not a substitute for the native SQLite conformance run.
