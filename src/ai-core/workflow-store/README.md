@@ -1,6 +1,6 @@
 # Expo SQLite WorkflowExecutionStore Prototype
 
-**Status:** isolated prototype; not wired into the app  
+**Status:** isolated prototype; debug-only test invocation is wired into the development UI, but the adapter is not used by production app workflows  
 **Contract source:** `jonhenson81/CoreAI@cac1f9414e8862ed72167f531cfce149d958e490`
 
 ## Files
@@ -37,6 +37,6 @@ Run `npm ci`, `npx expo install --check`, `npx expo-doctor`, `npx tsc --noEmit`,
 
 `native-conformance.ts` runs the 14 stable Core scenarios plus Durable and Migration profiles through the actual `expo-sqlite` module. It opens a dedicated database name supplied by the caller (or creates a unique disposable name), drops only that database's `workflow_executions` table, and then exercises the adapter.
 
-The runner is exported as `runExpoSqliteWorkflowStoreConformance(databaseName?)`. It returns a structured report with stable scenario IDs, passed/failed counts, and failure messages.
+The runner is exported as `runExpoSqliteWorkflowStoreConformance(databaseName?)`. A development-only `RUN SQLITE TESTS` control in the app header invokes it in debug builds only. It returns a structured report with stable scenario IDs, passed/failed counts, and failure messages.
 
-Do not pass `twizted-studio.db` or any database containing user data. The native runner is not wired into app startup or UI in this prototype; a development-only invocation path and Android device run are still required before claiming host conformance.
+Do not pass `twizted-studio.db` or any database containing user data. The native runner is not wired into app startup or normal writing workflows. The debug-only invocation path exists, but an Android device run is still required before claiming host conformance.
