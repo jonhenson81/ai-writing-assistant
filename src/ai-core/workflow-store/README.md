@@ -31,3 +31,12 @@
 ## First verification
 
 Run `npm ci`, `npx expo install --check`, `npx expo-doctor`, `npx tsc --noEmit`, and the Android prebuild/build workflow. Static compilation is not a substitute for the native SQLite conformance run.
+
+
+## Native conformance runner
+
+`native-conformance.ts` runs the 14 stable Core scenarios plus Durable and Migration profiles through the actual `expo-sqlite` module. It opens a dedicated database name supplied by the caller (or creates a unique disposable name), drops only that database's `workflow_executions` table, and then exercises the adapter.
+
+The runner is exported as `runExpoSqliteWorkflowStoreConformance(databaseName?)`. It returns a structured report with stable scenario IDs, passed/failed counts, and failure messages.
+
+Do not pass `twizted-studio.db` or any database containing user data. The native runner is not wired into app startup or UI in this prototype; a development-only invocation path and Android device run are still required before claiming host conformance.
