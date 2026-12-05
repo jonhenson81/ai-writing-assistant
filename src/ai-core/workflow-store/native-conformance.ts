@@ -228,13 +228,23 @@ export async function runExpoSqliteWorkflowStoreConformance(
     await runCase(cases, "WFSTORE-CORE-010", async () => {
       const runId = id();
       await store.create(makeRecord(runId));
-      const claims = await Promise.all(["worker-a", "worker-b"].map((ownerId) =>
-        store.acquireLease({
-          runId, ownerId, expectedRevision: 0,
-          now: "2026-01-01T00:00:00.000Z", leaseExpiresAt: "2026-01-01T00:10:00.000Z",
-        }),
-      ));
-      assert(claims.filter(Boolean).length === 1, "concurrent lease claims did not produce exactly one winner");
+      const peerDb = await openDatabaseAsync(databaseName);
+      try {
+        const peerStore = new ExpoSqliteWorkflowExecutionStore(peerDb);
+        const claims = await Promise.all([
+          store.acquireLease({
+            runId, ownerId: "worker-a", expectedRevision: 0,
+            now: "2026-01-01T00:00:00.000Z", leaseExpiresAt: "2026-01-01T00:10:00.000Z",
+          }),
+          peerStore.acquireLease({
+            runId, ownerId: "worker-b", expectedRevision: 0,
+            now: "2026-01-01T00:00:00.000Z", leaseExpiresAt: "2026-01-01T00:10:00.000Z",
+          }),
+        ]);
+        assert(claims.filter(Boolean).length === 1, "concurrent lease claims across separate SQLite connections did not produce exactly one winner");
+      } finally {
+        await peerDb.closeAsync();
+      }
     });
 
     await runCase(cases, "WFSTORE-CORE-011", async () => {
@@ -244,17 +254,23 @@ export async function runExpoSqliteWorkflowStoreConformance(
         runId, ownerId: "worker-a", expectedRevision: 0,
         now: "2026-01-01T00:00:00.000Z", leaseExpiresAt: "2026-01-01T00:10:00.000Z",
       });
-      const checkpoints = await Promise.all([
-        store.checkpoint({
-          runId, ownerId: "worker-a", expectedRevision: 1,
-          checkpoint: makeCheckpoint({ outputs: { winner: "a" } }), now: "2026-01-01T00:01:00.000Z",
-        }),
-        store.checkpoint({
-          runId, ownerId: "worker-a", expectedRevision: 1,
-          checkpoint: makeCheckpoint({ outputs: { winner: "b" } }), now: "2026-01-01T00:01:00.000Z",
-        }),
-      ]);
-      assert(checkpoints.filter(Boolean).length === 1, "concurrent checkpoints did not produce exactly one winner");
+      const peerDb = await openDatabaseAsync(databaseName);
+      try {
+        const peerStore = new ExpoSqliteWorkflowExecutionStore(peerDb);
+        const checkpoints = await Promise.all([
+          store.checkpoint({
+            runId, ownerId: "worker-a", expectedRevision: 1,
+            checkpoint: makeCheckpoint({ outputs: { winner: "a" } }), now: "2026-01-01T00:01:00.000Z",
+          }),
+          peerStore.checkpoint({
+            runId, ownerId: "worker-a", expectedRevision: 1,
+            checkpoint: makeCheckpoint({ outputs: { winner: "b" } }), now: "2026-01-01T00:01:00.000Z",
+          }),
+        ]);
+        assert(checkpoints.filter(Boolean).length === 1, "concurrent checkpoints across separate SQLite connections did not produce exactly one winner");
+      } finally {
+        await peerDb.closeAsync();
+      }
     });
 
     await runCase(cases, "WFSTORE-CORE-012", async () => {
