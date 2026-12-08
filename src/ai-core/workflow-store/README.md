@@ -22,7 +22,7 @@
 
 ## Deliberate limits
 
-- No app integration, UI changes, or database migration invocation.
+- No production workflow integration or database migration invocation. The only UI addition is a debug-build-only conformance test control.
 - No use or modification of the existing `generation_jobs` table.
 - No manuscript, chapter, revision, or Story Bible fields are stored here.
 - No production-readiness claim. Real Android SQLite contention, process-death, and lifecycle tests remain required.
@@ -30,7 +30,7 @@
 
 ## First verification
 
-Run `npm ci`, `npx expo install --check`, `npx expo-doctor`, `npx tsc --noEmit`, and the Android prebuild/build workflow. Static compilation is not a substitute for the native SQLite conformance run.
+Run `npm ci`, `npx expo install --check`, `npx expo-doctor`, `npx tsc --noEmit`, and the Android prebuild/build workflow. Static compilation is not a substitute for the native SQLite conformance run. The CI debug APK is configured to embed its JavaScript bundle so it can launch without a separately running Metro server; the build verifies `assets/index.android.bundle` is present before upload.
 
 
 ## Native conformance runner
