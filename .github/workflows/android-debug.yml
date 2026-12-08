@@ -55,6 +55,32 @@ jobs:
         run: npx tsc --noEmit
       - name: Generate Android project
         run: npx expo prebuild --platform android --non-interactive --no-install
+      - name: Configure self-contained debug APK
+        run: |
+          node <<'NODE'
+          const fs = require("node:fs");
+          const gradlePath = "android/app/build.gradle";
+          let source = fs.readFileSync(gradlePath, "utf8");
+          const start = source.indexOf("react {");
+          if (start < 0) throw new Error("React Native Gradle react block was not generated");
+          const open = source.indexOf("{", start);
+          let depth = 0, end = -1;
+          for (let i = open; i < source.length; i++) {
+            if (source[i] === "{") depth++;
+            else if (source[i] === "}") { depth--; if (depth === 0) { end = i; break; } }
+          }
+          if (end < 0) throw new Error("Could not locate end of React Native Gradle react block");
+          let block = source.slice(start, end + 1);
+          if (/debuggableVariants\s*=/.test(block)) {
+            block = block.replace(/debuggableVariants\s*=\s*\[[^\]]*\]/, "debuggableVariants = []");
+          } else {
+            block = block.replace("react {", "react {\n    debuggableVariants = []");
+          }
+          source = source.slice(0, start) + block + source.slice(end + 1);
+          fs.writeFileSync(gradlePath, source);
+          if (!/debuggableVariants\s*=\s*\[\s*\]/.test(block)) throw new Error("Debug JS bundling was not enabled");
+          console.log("Configured debug variant to ship its JavaScript bundle.");
+          NODE
       - name: Probe Gradle Plugin Portal
         run: |
           marker="https://plugins.gradle.org/m2/org/gradle/toolchains/foojay-resolver-convention/org.gradle.toolchains.foojay-resolver-convention.gradle.plugin/1.0.0/org.gradle.toolchains.foojay-resolver-convention.gradle.plugin-1.0.0.pom"
@@ -67,6 +93,7 @@ jobs:
         working-directory: android
         run: |
           test -s app/build/outputs/apk/debug/app-debug.apk
+          unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -q 'assets/index.android.bundle'
           sha256sum app/build/outputs/apk/debug/app-debug.apk
           stat -c 'APK size: %s bytes' app/build/outputs/apk/debug/app-debug.apk
       - name: Upload debug APK
