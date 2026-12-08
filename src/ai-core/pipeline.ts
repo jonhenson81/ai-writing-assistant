@@ -272,3 +272,104 @@ ${source}` },
   if (!revised.length) throw new Error("No chapter content was available to revise.");
   return revised.join("\n\n");
 }
+
+export type ContinuitySeverity = "critical" | "warning" | "note";
+export type ContinuityFinding = {
+  severity: ContinuitySeverity;
+  category: string;
+  chapters: number[];
+  evidence: string;
+  explanation: string;
+  suggestedCheck: string;
+};
+export type ContinuityReview = {
+  findings: ContinuityFinding[];
+  consistentDetails: string[];
+  reviewLimitations: string[];
+};
+
+/**
+ * Reviews saved chapter drafts against one another and approved story canon.
+ * Findings are suggestions for the author to verify, never automatic canon changes.
+ */
+export async function reviewManuscriptContinuity(
+  provider: ChatProvider,
+  brief: BookBrief,
+  blueprint: StoryBlueprint | null,
+  chapters: RevisionSection[],
+): Promise<ContinuityReview> {
+  if (chapters.length < 2) throw new Error("Continuity review needs at least two chapters.");
+  const ordered = [...chapters]
+    .filter((chapter) => chapter.body.trim())
+    .sort((a, b) => a.number - b.number);
+  if (ordered.length < 2) throw new Error("Continuity review needs at least two non-empty chapters.");
+  const seen = new Set<number>();
+  for (const chapter of ordered) {
+    if (!Number.isInteger(chapter.number) || chapter.number < 1 || seen.has(chapter.number)) {
+      throw new Error("Chapter numbers must be unique positive integers before continuity review.");
+    }
+    seen.add(chapter.number);
+  }
+
+  const findings: ContinuityFinding[] = [];
+  const consistentDetails: string[] = [];
+  const reviewLimitations: string[] = [];
+  const briefContext = JSON.stringify(compactBrief(brief));
+  const canonContext = JSON.stringify(compactCanon(blueprint));
+
+  // Small batches keep local-model prompts bounded and preserve chapter-level evidence.
+  for (let offset = 0; offset < ordered.length; offset += 3) {
+    const batch = ordered.slice(offset, offset + 3).map((chapter) => ({
+      number: chapter.number,
+      title: chapter.title.slice(0, 160),
+      excerpt: chapter.body.slice(0, 4200),
+      ending: chapter.body.slice(-1400),
+    }));
+    const response = await provider.chat([
+      {
+        role: "system",
+        content: "You are a careful fiction continuity editor. Compare only the supplied text and canon. Do not invent contradictions or infer facts that are not stated. Return valid JSON only.",
+      },
+      {
+        role: "user",
+        content: `Review these manuscript chapters for continuity against the book brief and approved story canon. Look for character names, traits and relationships; chronology and ages; locations; injuries and possessions; POV and tense shifts; world rules; repeated or abandoned plot threads; and contradictions between chapter events. Distinguish a confirmed contradiction from an ambiguity or possible issue. If evidence is insufficient, do not report a finding. Return one JSON object with keys: findings (array of objects with severity critical|warning|note, category, chapters [chapter numbers], evidence (short exact snippets or precise paraphrases), explanation, suggestedCheck), consistentDetails (string array), reviewLimitations (string array). Do not rewrite prose and do not change canon.\nBRIEF: ${briefContext}\nCANON: ${canonContext}\nCHAPTERS: ${JSON.stringify(batch)}`,
+      },
+    ], { maxTokens: 1100, temperature: 0.2 });
+
+    const parsed = parseObject(response.text);
+    if (Array.isArray(parsed.findings)) {
+      for (const item of parsed.findings) {
+        if (!item || typeof item !== "object") continue;
+        const row = item as Record<string, unknown>;
+        const severity = row.severity;
+        if (severity !== "critical" && severity !== "warning" && severity !== "note") continue;
+        const chapterNumbers = Array.isArray(row.chapters)
+          ? row.chapters.map(Number).filter((number) => batch.some((chapter) => chapter.number === number))
+          : [];
+        findings.push({
+          severity,
+          category: typeof row.category === "string" ? row.category.slice(0, 100) : "Continuity",
+          chapters: [...new Set(chapterNumbers)],
+          evidence: typeof row.evidence === "string" ? row.evidence.slice(0, 700) : "",
+          explanation: typeof row.explanation === "string" ? row.explanation.slice(0, 700) : "",
+          suggestedCheck: typeof row.suggestedCheck === "string" ? row.suggestedCheck.slice(0, 500) : "",
+        });
+      }
+    } else {
+      reviewLimitations.push(`The model did not return structured findings for chapters ${batch[0].number}–${batch[batch.length - 1].number}.`);
+    }
+    consistentDetails.push(...stringArray(parsed.consistentDetails).slice(0, 8).map((value) => value.slice(0, 240)));
+    reviewLimitations.push(...stringArray(parsed.reviewLimitations).slice(0, 5).map((value) => value.slice(0, 240)));
+  }
+
+  const uniqueFindings = new Map<string, ContinuityFinding>();
+  for (const finding of findings) {
+    const key = [finding.severity, finding.category, finding.chapters.join(","), finding.evidence].join("|");
+    if (!uniqueFindings.has(key)) uniqueFindings.set(key, finding);
+  }
+  return {
+    findings: [...uniqueFindings.values()],
+    consistentDetails: [...new Set(consistentDetails)],
+    reviewLimitations: [...new Set(reviewLimitations)],
+  };
+}
